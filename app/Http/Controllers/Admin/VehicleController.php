@@ -61,17 +61,19 @@ class VehicleController extends Controller implements HasMiddleware
             ->whereIn('vehicle_id', $vehicleIds)
             ->counted()
             ->inMonth($selectedYear, $selectedMonth)
-            ->get(['vehicle_id', 'hire_full_value', 'our_hire_value'])
+            ->get(['vehicle_id', 'hire_full_value', 'our_hire_value', 'payment_type'])
             ->groupBy('vehicle_id')
             ->map(fn ($group) => [
                 'hire_count' => $group->count(),
                 'hire_full_value_total' => round((float) $group->sum('hire_full_value'), 2),
                 'our_hire_value_total' => round((float) $group->sum('our_hire_value'), 2),
+                'credit_hire_value_total' => round((float) $group->where('payment_type', 'credit')->sum('hire_full_value'), 2),
             ]);
 
         $summary = [
             'hire_full_value_total' => round((float) $hireTotalsByVehicle->sum('hire_full_value_total'), 2),
             'our_hire_value_total' => round((float) $hireTotalsByVehicle->sum('our_hire_value_total'), 2),
+            'credit_hire_value_total' => round((float) $hireTotalsByVehicle->sum('credit_hire_value_total'), 2),
         ];
 
         // All-time (not period-filtered) — service/repair/parts history is

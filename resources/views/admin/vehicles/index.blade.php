@@ -12,7 +12,7 @@
 @endsection
 
 @section('content')
-    <div class="row row-cols-1 row-cols-md-2 g-2 mb-2">
+    <div class="row row-cols-1 row-cols-md-3 g-2 mb-2">
         <div class="col">
             <div class="card border-0">
                 <div class="card-body d-flex align-items-center gap-2">
@@ -35,6 +35,19 @@
                     <div>
                         <div class="text-muted small">Total Our Hire Value &middot; {{ $periodLabel }}</div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card border-0">
+                <div class="card-body d-flex align-items-center gap-2">
+                    <div class="stat-icon" style="background: #f3effe; color: #7c5cdb;">
+                        <i class="bi bi-credit-card"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Total Credit Hires &middot; {{ $periodLabel }}</div>
+                        <div class="fs-5 fw-bold">Rs. {{ number_format($summary['credit_hire_value_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
@@ -74,6 +87,7 @@
                         <th>Description</th>
                         <th>Total Full Value ({{ $periodLabel }})</th>
                         <th>Total Our Hire Value ({{ $periodLabel }})</th>
+                        <th>Credit Hires ({{ $periodLabel }})</th>
                         <th>Repair Cost</th>
                         <th class="text-end">Actions</th>
                     </tr>
@@ -85,6 +99,7 @@
                                 'hire_count' => 0,
                                 'hire_full_value_total' => 0,
                                 'our_hire_value_total' => 0,
+                                'credit_hire_value_total' => 0,
                             ]);
                             $vehicleMaintenanceRecords = $maintenanceRecordsByVehicle->get($vehicle->id, collect());
                             $vehicleMaintenanceTotal = $maintenanceTotalsByVehicle->get($vehicle->id, 0);
@@ -117,6 +132,7 @@
                             </td>
                             <td class="text-muted">Rs. {{ number_format($vehicleHireTotals['hire_full_value_total'], 2) }}</td>
                             <td class="text-muted">Rs. {{ number_format($vehicleHireTotals['our_hire_value_total'], 2) }}</td>
+                            <td class="text-muted">Rs. {{ number_format($vehicleHireTotals['credit_hire_value_total'], 2) }}</td>
                             <td>
                                 <div class="text-muted" style="font-size: .8rem;">Rs. {{ number_format($vehicleMaintenanceTotal, 2) }}</div>
                                 <button type="button" class="btn btn-link btn-sm p-0" style="font-size: .75rem;" data-bs-toggle="modal" data-bs-target="#modal-repairs-{{ $vehicle->id }}">
@@ -150,7 +166,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="text-center text-muted py-4">
+                            <td colspan="10" class="text-center text-muted py-4">
                                 <i class="bi bi-car-front fs-4 d-block mb-1"></i>
                                 No vehicles found.
                             </td>
