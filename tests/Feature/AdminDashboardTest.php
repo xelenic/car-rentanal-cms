@@ -158,6 +158,22 @@ describe('Vehicle Cards', function () {
         $response->assertSee('No vehicles yet');
     });
 
+    it('shows each vehicle\'s own credit hires total, not another vehicle\'s or another month\'s', function () {
+        dashboardAdmin();
+        $prius = dashboardVehicle(['model' => 'ZZZ Prius']);
+        $axio = dashboardVehicle(['model' => 'ZZZ Axio']);
+        dashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        dashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'cash', 'hire_full_value' => 9999, 'our_hire_value' => 9999]);
+        dashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 7777, 'our_hire_value' => 7777, 'start_time' => '2026-08-10 09:00:00']);
+        dashboardHire(['vehicle_id' => $axio->id, 'payment_type' => 'credit', 'hire_full_value' => 1500, 'our_hire_value' => 1200]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSee('Credit Hires');
+        $response->assertSeeInOrder(['ZZZ Prius', 'Rs. 4,000.00']);
+        $response->assertSeeInOrder(['ZZZ Axio', 'Rs. 1,500.00']);
+    });
+
     it('is hidden without the vehicles.view permission, even with drivers.view', function () {
         dashboardAdmin(['drivers.view']);
         dashboardVehicle();

@@ -105,7 +105,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * The same six summary figures as the page's main cards, one set per
+     * The same summary figures as the page's main cards, one set per
      * vehicle — so an admin can see at a glance which vehicles are actually
      * earning this month. Salary here is the 20% cut on this vehicle's own
      * hires (the same linear formula as the fleet-wide total, just scoped
@@ -130,6 +130,7 @@ class DashboardController extends Controller
                 'expenses_total' => $data['expenses_total'],
                 'salary_total' => $data['salary'],
                 'profit_total' => ProfitCalculator::profitFrom($data, $leasingInstallmentTotal, $repairCostTotal),
+                'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
             ];
         })->values()->all();
     }

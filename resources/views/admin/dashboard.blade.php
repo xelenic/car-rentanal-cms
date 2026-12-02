@@ -440,6 +440,7 @@
                     ['label' => 'Expenses', 'value' => $vc['expenses_total'], 'icon' => 'receipt'],
                     ['label' => 'Salary', 'value' => $vc['salary_total'], 'icon' => 'wallet2'],
                     ['label' => 'Profit', 'value' => $vc['profit_total'], 'icon' => 'graph-up-arrow'],
+                    ['label' => 'Credit Hires', 'value' => $vc['credit_hire_value_total'], 'icon' => 'credit-card'],
                 ];
             @endphp
 
