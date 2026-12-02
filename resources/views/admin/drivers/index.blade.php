@@ -125,6 +125,7 @@
                         <th>Contact</th>
                         <th>Documents</th>
                         <th>Salary ({{ $periodLabel }})</th>
+                        <th>Credit Hire ({{ $periodLabel }})</th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
@@ -189,6 +190,10 @@
                                     <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis mt-1">Finalized &middot; awaiting payment</span>
                                 @endif
                             </td>
+                            <td>
+                                @php $creditHireAmount = $salary['hire_full_value_by_payment_type']['credit'] ?? 0; @endphp
+                                <span class="fw-semibold" style="font-size: .82rem;">Rs. {{ number_format($creditHireAmount, 2) }}</span>
+                            </td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
                                     <a href="{{ route('admin.drivers.show', $driver) }}" class="btn btn-sm btn-light border btn-icon">
@@ -213,7 +218,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">
+                            <td colspan="7" class="text-center text-muted py-4">
                                 <i class="bi bi-person-badge fs-4 d-block mb-1"></i>
                                 No drivers found.
                             </td>

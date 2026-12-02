@@ -39,60 +39,62 @@
         </div>
     </div>
 
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-2 mb-2">
-        <div class="col">
-            <div class="card border-0">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="stat-icon" style="background: #eff6ff; color: #2563eb;">
-                        <i class="bi bi-journal-check"></i>
-                    </div>
-                    <div>
-                        <div class="text-muted small">Total Hires (all time)</div>
-                        <div class="fs-5 fw-bold">{{ $summary['hire_count'] }}</div>
+    @php
+        // The month's own summary cards — whatever month the navbar's period
+        // switcher (or this page's own year/month dropdowns below) picked.
+        $vehicleSummaryCards = [
+            [
+                'label' => 'Total Full Value', 'value' => $periodSummary['hire_full_value_total'],
+                'icon' => 'cash-coin', 'bg' => '#fef6e7', 'fg' => '#eda100',
+                'caption' => $periodSummary['hire_count'].' '.\Illuminate\Support\Str::plural('hire', $periodSummary['hire_count']),
+            ],
+            [
+                'label' => 'Our Hire Value', 'value' => $periodSummary['our_hire_value_total'],
+                'icon' => 'building', 'bg' => '#eff6ff', 'fg' => '#2563eb',
+                'caption' => 'Full value less commission',
+            ],
+            [
+                'label' => 'Total Commission', 'value' => $periodSummary['commission_total'],
+                'icon' => 'graph-up-arrow', 'bg' => '#eafbf3', 'fg' => '#1baf7a',
+                'caption' => null,
+            ],
+            [
+                'label' => 'Maintenance Cost', 'value' => $periodSummary['maintenance_total'],
+                'icon' => 'tools', 'bg' => '#fdeee7', 'fg' => '#c95a26',
+                'caption' => null,
+            ],
+            [
+                'label' => 'Net Revenue', 'value' => $periodSummary['net_revenue'],
+                'icon' => 'piggy-bank', 'bg' => '#fdeef3', 'fg' => '#e87ba4',
+                'caption' => 'After maintenance',
+            ],
+        ];
+    @endphp
+
+    <div class="d-flex align-items-center gap-1 text-muted mb-1" style="font-size: .8rem;">
+        <i class="bi bi-calendar3"></i>
+        <span id="vehicle-summary-period">Summary &middot; {{ $periodLabel }}</span>
+    </div>
+
+    <div class="row row-cols-2 row-cols-lg-5 g-2 mb-2" id="vehicle-summary-cards">
+        @foreach ($vehicleSummaryCards as $card)
+            <div class="col">
+                <div class="card border-0 h-100">
+                    <div class="card-body vehicle-stat-card-body">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <div class="stat-icon vehicle-stat-icon" style="background: {{ $card['bg'] }}; color: {{ $card['fg'] }};">
+                                <i class="bi bi-{{ $card['icon'] }}"></i>
+                            </div>
+                            <div class="text-muted vehicle-stat-label text-truncate">{{ $card['label'] }}</div>
+                        </div>
+                        <div class="vehicle-stat-value fw-bold {{ $card['value'] < 0 ? 'text-danger' : '' }}">
+                            {{ $card['value'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($card['value']), 2) }}
+                        </div>
+                        <div class="text-muted vehicle-stat-caption text-truncate">{{ $card['caption'] }}</div>
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="col">
-            <div class="card border-0">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="stat-icon" style="background: #fef6e7; color: #eda100;">
-                        <i class="bi bi-cash-coin"></i>
-                    </div>
-                    <div>
-                        <div class="text-muted small">Total Full Value</div>
-                        <div class="fs-5 fw-bold">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col">
-            <div class="card border-0">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="stat-icon" style="background: #eafbf3; color: #1baf7a;">
-                        <i class="bi bi-graph-up-arrow"></i>
-                    </div>
-                    <div>
-                        <div class="text-muted small">Total Commission</div>
-                        <div class="fs-5 fw-bold">Rs. {{ number_format($summary['commission_total'], 2) }}</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col">
-            <div class="card border-0">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="stat-icon" style="background: #fdeef3; color: #e87ba4;">
-                        <i class="bi bi-piggy-bank"></i>
-                    </div>
-                    <div>
-                        <div class="text-muted small">Net Revenue (all time)</div>
-                        <div class="fs-5 fw-bold">Rs. {{ number_format($summary['net_revenue'], 2) }}</div>
-                        <div class="text-muted" style="font-size: .7rem;">after Rs. {{ number_format($summary['maintenance_total'], 2) }} maintenance</div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        @endforeach
     </div>
 
     <div class="card border-0 mb-2">
@@ -106,7 +108,7 @@
 
     <div class="card border-0 mb-2">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <span class="fw-semibold" style="font-size: .85rem;">Revenue &middot; {{ $periodLabel }}</span>
+            <span class="fw-semibold" style="font-size: .85rem;">Hires &middot; {{ $periodLabel }}</span>
             <form method="GET" class="d-flex flex-wrap align-items-center gap-2">
                 <select name="year" class="form-select form-select-sm" style="max-width: 110px;" onchange="this.form.submit()">
                     @forelse ($availableYears as $year)
@@ -124,31 +126,6 @@
                     @endforelse
                 </select>
             </form>
-        </div>
-
-        <div class="row row-cols-2 row-cols-md-5 g-2 p-3 border-bottom">
-            <div class="col">
-                <div class="text-muted" style="font-size: .7rem;">Hires</div>
-                <div class="fw-semibold" style="font-size: .85rem;">{{ $periodSummary['hire_count'] }}</div>
-            </div>
-            <div class="col">
-                <div class="text-muted" style="font-size: .7rem;">Full Value</div>
-                <div class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }}</div>
-            </div>
-            <div class="col">
-                <div class="text-muted" style="font-size: .7rem;">Our Hire Value</div>
-                <div class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}</div>
-            </div>
-            <div class="col">
-                <div class="text-muted" style="font-size: .7rem;">Commission</div>
-                <div class="fw-semibold" style="color: #1baf7a; font-size: .85rem;">Rs. {{ number_format($periodSummary['commission_total'], 2) }}</div>
-            </div>
-            <div class="col">
-                <div class="text-muted" style="font-size: .7rem;">Net Revenue</div>
-                <div class="fw-semibold" style="font-size: .85rem;">
-                    <span class="{{ $periodSummary['net_revenue'] < 0 ? 'text-danger' : '' }}">Rs. {{ number_format($periodSummary['net_revenue'], 2) }}</span>
-                </div>
-            </div>
         </div>
 
         <div class="table-responsive">
@@ -276,6 +253,16 @@
 @push('styles')
     <style>
         .vehicle-trend-chart-container { position: relative; height: 300px; }
+        .vehicle-stat-card-body { padding: .8rem .9rem; }
+        .vehicle-stat-icon { width: 26px; height: 26px; font-size: .75rem; border-radius: .45rem; }
+        .vehicle-stat-label { font-size: .72rem; font-weight: 600; }
+        .vehicle-stat-value { font-size: 1.05rem; margin-bottom: .2rem; white-space: nowrap; }
+        .vehicle-stat-caption { font-size: .68rem; min-height: 1rem; }
+
+        @media (max-width: 575.98px) {
+            .vehicle-stat-card-body { padding: .6rem .7rem; }
+            .vehicle-stat-value { font-size: .9rem; }
+        }
     </style>
 @endpush
 
