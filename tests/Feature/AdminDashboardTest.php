@@ -56,8 +56,8 @@ function dashboardDriver(string $name = 'ZZZ Test Driver'): Driver
     ]);
 }
 
-describe('the six summary cards', function () {
-    it('shows them in order: hire value, our hire value, commission, expenses, salary, profit', function () {
+describe('the seven summary cards', function () {
+    it('shows them in order: hire value, our hire value, commission, expenses, salary, profit, credit hires', function () {
         dashboardAdmin();
         $hire = dashboardHire();
         HireExpense::create(['hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
@@ -65,7 +65,7 @@ describe('the six summary cards', function () {
         $response = $this->get('/admin');
 
         $response->assertOk();
-        $labels = ['Total Hire Value', 'Total Our Hire Value', 'Total Commission', 'Total Expenses', 'Total All Drivers Salary', 'Total Profit'];
+        $labels = ['Total Hire Value', 'Total Our Hire Value', 'Total Commission', 'Total Expenses', 'Total All Drivers Salary', 'Total Profit', 'Total Credit Hires'];
         $content = $response->getContent();
         $positions = array_map(fn ($label) => strpos($content, $label), $labels);
 
@@ -85,6 +85,19 @@ describe('the six summary cards', function () {
 
         $response->assertSee('Total Expenses');
         $response->assertSee('Rs. 650.00');
+    });
+
+    it('totals only this month\'s credit hires in the Total Credit Hires card, not cash ones or another month\'s', function () {
+        dashboardAdmin();
+        dashboardHire(['payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        dashboardHire(['payment_type' => 'credit', 'hire_full_value' => 1000, 'our_hire_value' => 800]);
+        dashboardHire(['payment_type' => 'cash', 'hire_full_value' => 9999, 'our_hire_value' => 9999]);
+        dashboardHire(['payment_type' => 'credit', 'hire_full_value' => 7777, 'our_hire_value' => 7777, 'start_time' => '2026-08-10 09:00:00']);
+
+        $response = $this->get('/admin');
+
+        $response->assertSee('Total Credit Hires');
+        $response->assertSee('Rs. 5,000.00');
     });
 });
 

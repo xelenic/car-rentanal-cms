@@ -39,6 +39,7 @@ class DashboardController extends Controller
             'hire_full_value_total' => $current['hire_full_value_total'],
             'expenses_total' => $current['expenses_total'],
             'profit_total' => $current['profit_total'],
+            'credit_hire_value_total' => $current['credit_hire_value_total'],
         ];
 
         $deltas = [
@@ -48,6 +49,7 @@ class DashboardController extends Controller
             'hire_full_value_total' => $this->percentDelta($current['hire_full_value_total'], $previous['hire_full_value_total']),
             'expenses_total' => $this->percentDelta($current['expenses_total'], $previous['expenses_total']),
             'profit_total' => $this->percentDelta($current['profit_total'], $previous['profit_total']),
+            'credit_hire_value_total' => $this->percentDelta($current['credit_hire_value_total'], $previous['credit_hire_value_total']),
         ];
 
         $trend = collect(range(self::TREND_MONTHS - 1, 0))
@@ -221,6 +223,8 @@ class DashboardController extends Controller
      *   repair costs — Our Hire Value's net_before_salary minus salary minus
      *   those two (mirrors the Drivers page's "My Profit" card, plus the
      *   fleet-financing costs it doesn't need to know about).
+     * - credit_hire_value_total: full value of hires paid on credit (payment_type
+     *   "credit") this month — cash still owed to the company, not yet collected.
      */
     private function metricsFor(Carbon $date): array
     {
@@ -240,6 +244,7 @@ class DashboardController extends Controller
                 ProfitCalculator::leasingInstallmentTotalFor($year, $month),
                 ProfitCalculator::repairCostTotalFor($year, $month),
             ),
+            'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
         ];
     }
 

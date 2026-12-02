@@ -63,13 +63,21 @@
                     'fg' => '#c2477a',
                     'modal' => 'modal-profit-breakdown',
                 ],
+                [
+                    'label' => 'Total Credit Hires',
+                    'value' => $summary['credit_hire_value_total'],
+                    'delta' => $deltaDisplay($deltas['credit_hire_value_total']),
+                    'icon' => 'credit-card',
+                    'bg' => '#eef2ff',
+                    'fg' => '#4f46e5',
+                ],
             ];
         @endphp
 
         <div class="row g-3">
         <div class="col-lg-8 col-xl-9">
 
-        <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 mb-2">
+        <div class="row row-cols-2 row-cols-md-4 g-2 mb-2">
             @foreach ($cards as $card)
                 <div class="col">
                     <div class="card border-0 h-100 dashboard-card-hover {{ isset($card['modal']) ? 'profit-card-clickable' : '' }}"
