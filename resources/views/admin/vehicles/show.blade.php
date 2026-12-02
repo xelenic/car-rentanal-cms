@@ -59,6 +59,11 @@
                 'caption' => null,
             ],
             [
+                'label' => 'Credit Hires', 'value' => $periodSummary['credit_hire_value_total'],
+                'icon' => 'credit-card', 'bg' => '#f3effe', 'fg' => '#7c5cdb',
+                'caption' => null,
+            ],
+            [
                 'label' => 'Maintenance Cost', 'value' => $periodSummary['maintenance_total'],
                 'icon' => 'tools', 'bg' => '#fdeee7', 'fg' => '#c95a26',
                 'caption' => null,
@@ -76,7 +81,7 @@
         <span id="vehicle-summary-period">Summary &middot; {{ $periodLabel }}</span>
     </div>
 
-    <div class="row row-cols-2 row-cols-lg-5 g-2 mb-2" id="vehicle-summary-cards">
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 mb-2" id="vehicle-summary-cards">
         @foreach ($vehicleSummaryCards as $card)
             <div class="col">
                 <div class="card border-0 h-100">

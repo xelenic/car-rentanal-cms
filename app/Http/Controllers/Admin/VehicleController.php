@@ -176,6 +176,7 @@ class VehicleController extends Controller implements HasMiddleware
             'hire_full_value_total' => round((float) $periodHires->sum('hire_full_value'), 2),
             'our_hire_value_total' => round((float) $periodHires->sum('our_hire_value'), 2),
             'commission_total' => round((float) $periodHires->sum('commission'), 2),
+            'credit_hire_value_total' => round((float) $periodHires->where('payment_type', 'credit')->sum('hire_full_value'), 2),
             'maintenance_total' => $periodMaintenanceTotal,
         ];
         $periodSummary['net_revenue'] = round($periodSummary['commission_total'] - $periodMaintenanceTotal, 2);

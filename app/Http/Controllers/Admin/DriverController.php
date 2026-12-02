@@ -140,7 +140,7 @@ class DriverController extends Controller implements HasMiddleware
         $hires = Hire::query()
             ->counted()
             ->where('driver_id', $driver->id)
-            ->with(['customer', 'vehicle'])
+            ->with(['customer', 'vehicle', 'expenses'])
             ->get()
             ->sortByDesc(fn (Hire $hire) => $hire->effective_month_date)
             ->values();
@@ -225,6 +225,7 @@ class DriverController extends Controller implements HasMiddleware
             'deposit_amount' => $periodSalary['deposit_amount'],
             'deposit_transferred_total' => $transferredTotal,
             'to_be_deposited' => max(round($periodSalary['deposit_amount'] - $transferredTotal, 2), 0.0),
+            'credit_hire_value_total' => $periodSalary['hire_full_value_by_payment_type']['credit'] ?? 0.0,
         ];
 
         $arrearsLoans = DriverArrearsLoan::query()

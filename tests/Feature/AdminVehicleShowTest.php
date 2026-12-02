@@ -71,6 +71,22 @@ describe('the summary cards', function () {
         ], false);
     });
 
+    it('shows this vehicle\'s credit hires total for the selected month, not another vehicle\'s or another month\'s', function () {
+        vehicleShowAdmin();
+        $vehicle = vehicleShowVehicle();
+        $someoneElse = vehicleShowVehicle('ZZZ Hiace');
+
+        vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-09-12 10:00:00', 'payment_type' => 'cash', 'hire_full_value' => 9999, 'our_hire_value' => 9999]);
+        vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-08-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 6666, 'our_hire_value' => 6666]);
+        vehicleShowHire(['vehicle_id' => $someoneElse->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 7777, 'our_hire_value' => 7777]);
+
+        $response = $this->get('/admin/vehicles/'.$vehicle->id.'?year=2026&month=9');
+
+        $response->assertViewHas('periodSummary', fn (array $summary) => $summary['credit_hire_value_total'] === 4000.0);
+        $response->assertSeeInOrder(['Credit Hires', 'Rs. 4,000.00']);
+    });
+
     it('shows the month\'s maintenance cost and the resulting net revenue', function () {
         vehicleShowAdmin();
         $vehicle = vehicleShowVehicle();

@@ -49,6 +49,11 @@
                 'caption' => null,
             ],
             [
+                'label' => 'Credit Hires', 'value' => $periodSummary['credit_hire_value_total'],
+                'icon' => 'credit-card', 'bg' => '#eef2ff', 'fg' => '#4f46e5',
+                'caption' => null,
+            ],
+            [
                 'label' => 'Total Expenses', 'value' => $periodSummary['expenses_total'],
                 'icon' => 'receipt', 'bg' => '#fdeee7', 'fg' => '#c95a26',
                 'caption' => $periodSummary['expense_count'].' '.\Illuminate\Support\Str::plural('expense', $periodSummary['expense_count']).' logged',
@@ -79,9 +84,9 @@
     </div>
 
     <div class="row g-2 mb-2" id="driver-summary-cards">
-        @foreach ($summaryCards as $index => $card)
-            {{-- Four hire figures across, then the three salary/deposit ones. --}}
-            <div class="{{ $index < 4 ? 'col-6 col-lg-3' : ($index === 6 ? 'col-12 col-md-4' : 'col-6 col-md-4') }}">
+        @foreach ($summaryCards as $card)
+            {{-- Four hire figures across, then the four salary/deposit ones. --}}
+            <div class="col-6 col-lg-3">
                 <div class="card border-0 h-100">
                     <div class="card-body driver-stat-card-body">
                         <div class="d-flex align-items-center gap-2 mb-1">
@@ -231,15 +236,18 @@
                             <th>Full Value</th>
                             <th>Commission</th>
                             <th>Status</th>
+                            <th>Expenses</th>
                             @canany(['hires.view', 'hires.update', 'hires.delete'])
                                 <th class="text-end">Actions</th>
                             @endcanany
                         </tr>
                     </thead>
                     <tbody>
+                        @php $driverHiresColspan = auth()->user()->canAny(['hires.view', 'hires.update', 'hires.delete']) ? 9 : 8; @endphp
                         @forelse ($periodHires as $hire)
                             @php
                                 $hireDetailUrl = route('admin.hires.index', ['driver_id' => $driver->id, 'hire_id' => $hire->id]);
+                                $hireExpensesId = 'driver-hire-expenses-'.$hire->id;
                             @endphp
                             <tr @can('hires.view') onclick="window.location='{{ $hireDetailUrl }}';" @endcan>
                                 <td class="text-muted" style="font-size: .8rem;">{{ $hire->effective_month_date?->format('M j, Y') ?? '—' }}</td>
@@ -249,6 +257,12 @@
                                 <td class="text-muted" style="font-size: .8rem;">Rs. {{ number_format($hire->hire_full_value, 2) }}</td>
                                 <td class="fw-semibold" style="color: #1baf7a; font-size: .8rem;">Rs. {{ number_format($hire->commission, 2) }}</td>
                                 <td><span class="badge rounded-pill bg-light text-dark border">{{ $hire->status_label }}</span></td>
+                                <td onclick="event.stopPropagation();">
+                                    <button type="button" class="btn btn-sm btn-light border driver-hire-expenses-toggle" data-bs-toggle="collapse" data-bs-target="#{{ $hireExpensesId }}" aria-expanded="false" aria-controls="{{ $hireExpensesId }}">
+                                        <i class="bi bi-receipt me-1"></i>{{ $hire->expenses->count() }}
+                                        <i class="bi bi-chevron-down ms-1 driver-hire-expenses-chevron"></i>
+                                    </button>
+                                </td>
                                 @canany(['hires.view', 'hires.update', 'hires.delete'])
                                     <td class="text-end" onclick="event.stopPropagation();">
                                         <div class="d-inline-flex gap-1">
@@ -270,9 +284,38 @@
                                     </td>
                                 @endcanany
                             </tr>
+                            <tr class="collapse" id="{{ $hireExpensesId }}">
+                                <td colspan="{{ $driverHiresColspan }}" class="p-0 border-0">
+                                    <div class="driver-hire-expenses-panel">
+                                        @if ($hire->expenses->isEmpty())
+                                            <span class="text-muted" style="font-size: .75rem;">No expenses logged for this hire.</span>
+                                        @else
+                                            <table class="table table-sm mb-0">
+                                                <tbody>
+                                                    @foreach ($hire->expenses as $expense)
+                                                        <tr>
+                                                            <td style="font-size: .75rem;"><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $expense->category_label }}</span></td>
+                                                            <td class="fw-semibold" style="color: #c95a26; font-size: .78rem;">Rs. {{ number_format($expense->amount, 2) }}</td>
+                                                            <td class="text-end">
+                                                                @if ($expense->receipt_url)
+                                                                    <a href="{{ $expense->receipt_url }}" target="_blank" class="btn btn-sm btn-light border btn-icon" title="View Receipt" onclick="event.stopPropagation();">
+                                                                        <i class="bi bi-receipt"></i>
+                                                                    </a>
+                                                                @else
+                                                                    &mdash;
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center text-muted py-4">No hires for {{ $periodLabel }}.</td>
+                                <td colspan="{{ $driverHiresColspan }}" class="text-center text-muted py-4">No hires for {{ $periodLabel }}.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -781,6 +824,12 @@
            modal — the closest thing this app has to a hire detail view). */
         .driver-hires-table tbody tr { cursor: pointer; }
         .driver-hires-table tbody tr:hover { background: var(--primary-light); }
+
+        /* The per-hire expenses toggle and its collapsible panel row. */
+        .driver-hire-expenses-toggle { font-size: .72rem; padding: .15rem .5rem; }
+        .driver-hire-expenses-chevron { transition: transform .2s ease; font-size: .65rem; }
+        .driver-hire-expenses-toggle[aria-expanded="true"] .driver-hire-expenses-chevron { transform: rotate(180deg); }
+        .driver-hire-expenses-panel { padding: .6rem 1rem .6rem 2.5rem; background: var(--primary-light); }
     </style>
 @endpush
 

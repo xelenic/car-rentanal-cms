@@ -106,6 +106,22 @@ describe('the summary cards', function () {
         ], false);
     });
 
+    it('shows this driver\'s credit hires total for the selected month, not another driver\'s or another month\'s', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $someoneElse = driverShowDriver('ZZZ Kamal');
+
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-12 10:00:00', 'payment_type' => 'cash', 'hire_full_value' => 9999, 'our_hire_value' => 9999]);
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-08-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 6666, 'our_hire_value' => 6666]);
+        driverShowHire(['driver_id' => $someoneElse->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 7777, 'our_hire_value' => 7777]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertViewHas('periodSummary', fn (array $summary) => $summary['credit_hire_value_total'] === 4000.0);
+        $response->assertSeeInOrder(['Credit Hires', 'Rs. 4,000.00']);
+    });
+
     it('show the month\'s driver salary, deposit amount and what\'s still to be deposited', function () {
         driverShowAdmin();
         $driver = driverShowDriver();
@@ -236,6 +252,32 @@ describe('the Earnings tab\'s hire rows', function () {
 
         $response->assertRedirect($backUrl);
         expect(Hire::find($hire->id))->toBeNull();
+    });
+
+    it('lists each hire\'s own expenses in a collapsible panel under its row', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00']);
+        $otherHire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-16 10:00:00']);
+        HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+        HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'parking', 'amount' => 150]);
+        // Belongs to the other hire — must not show up under $hire's panel.
+        HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $otherHire->id, 'category' => 'food', 'amount' => 9999]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSee('driver-hire-expenses-'.$hire->id, false);
+        $response->assertSeeInOrder(['Fuel', 'Rs. 500.00', 'Parking Tickets', 'Rs. 150.00']);
+    });
+
+    it('shows "no expenses" for a hire with none logged', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00']);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSee('No expenses logged for this hire.');
     });
 });
 
