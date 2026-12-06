@@ -320,7 +320,7 @@ describe('the Earnings tab\'s hire rows', function () {
 
         $response->assertSee('modal-edit-expense-'.$expense->id, false);
 
-        $editResponse = $this->put(route('admin.expenses.update', $expense), ['category' => 'parking', 'amount' => 777]);
+        $editResponse = $this->put(route('admin.expenses.update', $expense), ['category' => 'parking', 'amount' => 777, 'date' => '2026-09-16']);
         $editResponse->assertRedirect();
         expect($expense->refresh()->category)->toBe('parking');
         expect((float) $expense->amount)->toBe(777.0);

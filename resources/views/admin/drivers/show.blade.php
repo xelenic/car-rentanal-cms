@@ -851,7 +851,7 @@
         @endphp
         @foreach ($allExpenseModals as $expense)
             <x-modal id="modal-edit-expense-{{ $expense->id }}" title="Edit Expense">
-                <form id="form-edit-expense-{{ $expense->id }}" method="POST" action="{{ route('admin.expenses.update', $expense) }}">
+                <form id="form-edit-expense-{{ $expense->id }}" method="POST" action="{{ route('admin.expenses.update', $expense) }}" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
                     <div class="row g-2">
@@ -867,6 +867,20 @@
                             <label for="edit-expense-{{ $expense->id }}-amount" class="form-label">Amount (Rs.)</label>
                             <input id="edit-expense-{{ $expense->id }}-amount" type="number" step="0.01" min="0.01" name="amount"
                                 value="{{ $expense->amount }}" class="form-control" placeholder="0.00" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="edit-expense-{{ $expense->id }}-date" class="form-label">Date</label>
+                            <input id="edit-expense-{{ $expense->id }}-date" type="date" name="date"
+                                value="{{ $expense->created_at->format('Y-m-d') }}" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="edit-expense-{{ $expense->id }}-receipt" class="form-label">Bill</label>
+                            <input id="edit-expense-{{ $expense->id }}-receipt" type="file" name="receipt" accept="image/*" class="form-control">
+                            @if ($expense->receipt_url)
+                                <div class="form-text">
+                                    <a href="{{ $expense->receipt_url }}" target="_blank">View current bill</a> &middot; leave blank to keep it.
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </form>

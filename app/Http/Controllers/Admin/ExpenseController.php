@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -101,18 +102,43 @@ class ExpenseController extends Controller implements HasMiddleware
     }
 
     /**
-     * Corrects a driver-logged expense's category or amount — who it's
-     * attributed to (driver/hire) isn't editable here, just what was
-     * mis-entered.
+     * Corrects a driver-logged expense's category, amount, date or bill
+     * photo — who it's attributed to (driver/hire) isn't editable here,
+     * just what was mis-entered.
      */
     public function update(Request $request, HireExpense $hireExpense): RedirectResponse
     {
         $data = $request->validate([
             'category' => ['required', 'string', Rule::in(array_keys(HireExpense::CATEGORIES))],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'date' => ['required', 'date'],
+            'receipt' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:8192'],
         ]);
 
-        $hireExpense->update($data);
+        if ($request->hasFile('receipt')) {
+            if ($hireExpense->receipt_path) {
+                Storage::disk('public')->delete($hireExpense->receipt_path);
+            }
+
+            $folder = $hireExpense->hire_id
+                ? 'hire-expenses/'.$hireExpense->hire_id
+                : 'hire-expenses/driver-'.$hireExpense->driver_id;
+
+            $data['receipt_path'] = $request->file('receipt')->store($folder, 'public');
+        }
+
+        $hireExpense->update([
+            'category' => $data['category'],
+            'amount' => $data['amount'],
+            ...(isset($data['receipt_path']) ? ['receipt_path' => $data['receipt_path']] : []),
+        ]);
+
+        // created_at isn't mass-assignable (it's not in HireExpense's
+        // Fillable list, on purpose) — only the day changes here, the
+        // original time of day is kept.
+        $newDate = Carbon::parse($data['date']);
+        $hireExpense->created_at = $hireExpense->created_at->setDate($newDate->year, $newDate->month, $newDate->day);
+        $hireExpense->save();
 
         return back()->with('status', 'Expense updated.');
     }

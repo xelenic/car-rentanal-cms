@@ -5,6 +5,7 @@ use App\Models\HireExpense;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 
@@ -94,7 +95,7 @@ describe('the Without Hire table\'s Edit and Delete controls', function () {
         $indexUrl = '/admin/expenses';
         expensesWebAdmin();
 
-        $editResponse = $this->from($indexUrl)->put(route('admin.expenses.update', $expense), ['category' => 'parking', 'amount' => 777]);
+        $editResponse = $this->from($indexUrl)->put(route('admin.expenses.update', $expense), ['category' => 'parking', 'amount' => 777, 'date' => '2026-09-16']);
         $editResponse->assertRedirect($indexUrl);
         expect($expense->refresh()->category)->toBe('parking');
         expect((float) $expense->amount)->toBe(777.0);
@@ -111,7 +112,7 @@ describe('editing', function () {
         $expense = HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 500]);
         expensesWebAdmin(['hires.view']);
 
-        $this->put("/admin/expenses/{$expense->id}", ['category' => 'repair', 'amount' => 999])->assertForbidden();
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'repair', 'amount' => 999, 'date' => '2026-09-16'])->assertForbidden();
         expect($expense->fresh()->category)->toBe('fuel');
     });
 
@@ -120,7 +121,7 @@ describe('editing', function () {
         $expense = HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 500]);
         expensesWebAdmin();
 
-        $this->put("/admin/expenses/{$expense->id}", ['category' => 'repair', 'amount' => 1250.50])
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'repair', 'amount' => 1250.50, 'date' => '2026-09-16'])
             ->assertRedirect();
 
         $fresh = $expense->fresh();
@@ -133,7 +134,7 @@ describe('editing', function () {
         $expense = HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 500]);
         expensesWebAdmin();
 
-        $this->put("/admin/expenses/{$expense->id}", ['category' => 'not-a-real-category', 'amount' => 500])
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'not-a-real-category', 'amount' => 500, 'date' => '2026-09-16'])
             ->assertSessionHasErrors('category');
     });
 
@@ -142,14 +143,80 @@ describe('editing', function () {
         $expense = HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 500]);
         expensesWebAdmin();
 
-        $this->put("/admin/expenses/{$expense->id}", ['category' => 'fuel', 'amount' => 0])
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'fuel', 'amount' => 0, 'date' => '2026-09-16'])
             ->assertSessionHasErrors('amount');
+    });
+
+    it('rejects a missing or invalid date', function () {
+        $driver = expensesWebDriver();
+        $expense = HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 500]);
+        expensesWebAdmin();
+
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'fuel', 'amount' => 500])
+            ->assertSessionHasErrors('date');
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'fuel', 'amount' => 500, 'date' => 'not-a-date'])
+            ->assertSessionHasErrors('date');
+    });
+
+    it('changes the expense\'s date, keeping its original time of day', function () {
+        $driver = expensesWebDriver();
+        test()->travelTo(Carbon::parse('2026-09-16 14:30:00'));
+        $expense = HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 500]);
+        expensesWebAdmin();
+
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'fuel', 'amount' => 500, 'date' => '2026-08-02'])
+            ->assertRedirect();
+
+        $fresh = $expense->fresh();
+        expect($fresh->created_at->format('Y-m-d H:i:s'))->toBe('2026-08-02 14:30:00');
+    });
+
+    it('replaces the bill photo, deleting the old one, and leaves it alone when none is uploaded', function () {
+        Storage::fake('public');
+        $driver = expensesWebDriver();
+        $oldPath = UploadedFile::fake()->image('old.jpg')->store('hire-expenses/driver-'.$driver->id, 'public');
+        $expense = HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 500, 'receipt_path' => $oldPath]);
+        expensesWebAdmin();
+
+        // No file uploaded — the existing bill must survive untouched.
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'fuel', 'amount' => 500, 'date' => '2026-09-16'])
+            ->assertRedirect();
+        expect($expense->fresh()->receipt_path)->toBe($oldPath);
+        Storage::disk('public')->assertExists($oldPath);
+
+        $newFile = UploadedFile::fake()->image('new.jpg');
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'fuel', 'amount' => 500, 'date' => '2026-09-16', 'receipt' => $newFile])
+            ->assertRedirect();
+
+        $fresh = $expense->fresh();
+        expect($fresh->receipt_path)->not->toBe($oldPath);
+        Storage::disk('public')->assertExists($fresh->receipt_path);
+        Storage::disk('public')->assertMissing($oldPath);
+    });
+
+    it('can add a first bill photo to an expense that didn\'t have one', function () {
+        Storage::fake('public');
+        $driver = expensesWebDriver();
+        $hire = \App\Models\Hire::create([
+            'tour_type' => 'drop_pickup', 'hire_full_value' => 1000, 'our_hire_value' => 800,
+            'payment_type' => 'cash', 'driver_id' => $driver->id,
+        ]);
+        $expense = HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+        expensesWebAdmin();
+
+        $newFile = UploadedFile::fake()->image('bill.jpg');
+        $this->put("/admin/expenses/{$expense->id}", ['category' => 'fuel', 'amount' => 500, 'date' => '2026-09-16', 'receipt' => $newFile])
+            ->assertRedirect();
+
+        $fresh = $expense->fresh();
+        expect($fresh->receipt_path)->not->toBeNull();
+        Storage::disk('public')->assertExists($fresh->receipt_path);
     });
 
     it('is 404 for an expense that does not exist', function () {
         expensesWebAdmin();
 
-        $this->put('/admin/expenses/999', ['category' => 'fuel', 'amount' => 500])->assertNotFound();
+        $this->put('/admin/expenses/999', ['category' => 'fuel', 'amount' => 500, 'date' => '2026-09-16'])->assertNotFound();
     });
 });
 
