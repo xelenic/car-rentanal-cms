@@ -648,6 +648,36 @@
                                 <span class="fw-semibold text-danger" style="font-size: .85rem;">-Rs. {{ number_format($transferredTotal, 2) }}</span>
                             </div>
                         @endif
+
+                        @if ($depositTransfers->isNotEmpty())
+                            <div class="mb-3">
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none driver-deposit-history-toggle" style="font-size: .78rem;" data-bs-toggle="collapse" data-bs-target="#driver-deposit-history-{{ $driver->id }}" aria-expanded="false" aria-controls="driver-deposit-history-{{ $driver->id }}">
+                                    <i class="bi bi-clock-history me-1"></i>Deposit History ({{ $depositTransfers->count() }})
+                                    <i class="bi bi-chevron-down ms-1 driver-deposit-history-chevron"></i>
+                                </button>
+                                <div class="collapse mt-2" id="driver-deposit-history-{{ $driver->id }}">
+                                    <table class="table table-sm mb-0">
+                                        <tbody>
+                                            @foreach ($depositTransfers as $transfer)
+                                                <tr>
+                                                    <td class="text-muted" style="font-size: .75rem;">{{ $transfer->created_at?->format('M j, Y g:i A') ?? '—' }}</td>
+                                                    <td class="fw-semibold" style="font-size: .78rem;">Rs. {{ number_format($transfer->amount, 2) }}</td>
+                                                    <td class="text-end">
+                                                        @if ($transfer->slip_url)
+                                                            <a href="{{ $transfer->slip_url }}" target="_blank" class="btn btn-sm btn-light border btn-icon" title="View Slip">
+                                                                <i class="bi bi-receipt"></i>
+                                                            </a>
+                                                        @else
+                                                            &mdash;
+                                                        @endif
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        @endif
                         <div class="d-flex align-items-center justify-content-between border-top pt-2">
                             <span class="fw-semibold" style="font-size: .9rem;">Balance</span>
                             <span class="fw-bold text-success" style="font-size: 1.1rem;">Rs. {{ number_format($balanceDisplay, 2) }}</span>
@@ -830,6 +860,10 @@
         .driver-hire-expenses-chevron { transition: transform .2s ease; font-size: .65rem; }
         .driver-hire-expenses-toggle[aria-expanded="true"] .driver-hire-expenses-chevron { transform: rotate(180deg); }
         .driver-hire-expenses-panel { padding: .6rem 1rem .6rem 2.5rem; background: var(--primary-light); }
+
+        /* The Deposit tab's own collapsible transfer history list. */
+        .driver-deposit-history-chevron { transition: transform .2s ease; font-size: .65rem; }
+        .driver-deposit-history-toggle[aria-expanded="true"] .driver-deposit-history-chevron { transform: rotate(180deg); }
     </style>
 @endpush
 

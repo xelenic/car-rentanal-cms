@@ -210,6 +210,15 @@ class DriverController extends Controller implements HasMiddleware
             ->where('month', $selectedMonth)
             ->sum('amount'), 2);
 
+        // Every individual bank-slip transfer behind that total — the
+        // Deposit tab's own history list, most recent first.
+        $depositTransfers = DriverDepositTransfer::query()
+            ->where('driver_id', $driver->id)
+            ->where('year', $selectedYear)
+            ->where('month', $selectedMonth)
+            ->latest()
+            ->get();
+
         // The month's figures behind the summary cards (and the Hires tab's
         // own summary row). to_be_deposited is the Deposit tab's Balance:
         // what's still owed after transfers, floored at 0 — a driver who
@@ -248,6 +257,7 @@ class DriverController extends Controller implements HasMiddleware
             'periodSalary' => $periodSalary,
             'periodPayroll' => $periodPayroll,
             'transferredTotal' => $transferredTotal,
+            'depositTransfers' => $depositTransfers,
             'arrearsLoans' => $arrearsLoans,
             'periodLabel' => now()->setDate($selectedYear, $selectedMonth, 1)->format('F Y'),
             'availableYears' => $availableYears,

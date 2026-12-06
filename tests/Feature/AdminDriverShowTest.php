@@ -604,6 +604,34 @@ describe('Deposit tab', function () {
         $response->assertSee('No deposit activity for September 2026.');
     });
 
+    it('lists each of this period\'s individual deposit transfers, not another period\'s or another driver\'s', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $someoneElse = driverShowDriver('ZZZ Kamal');
+        DriverDepositTransfer::create(['driver_id' => $driver->id, 'year' => 2026, 'month' => 9, 'amount' => 1500, 'slip_path' => 'deposit-slips/zzz-1.jpg']);
+        DriverDepositTransfer::create(['driver_id' => $driver->id, 'year' => 2026, 'month' => 9, 'amount' => 500, 'slip_path' => 'deposit-slips/zzz-2.jpg']);
+        DriverDepositTransfer::create(['driver_id' => $driver->id, 'year' => 2026, 'month' => 8, 'amount' => 9999, 'slip_path' => 'deposit-slips/zzz-3.jpg']);
+        DriverDepositTransfer::create(['driver_id' => $someoneElse->id, 'year' => 2026, 'month' => 9, 'amount' => 7777, 'slip_path' => 'deposit-slips/zzz-4.jpg']);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=deposit');
+
+        $response->assertViewHas('depositTransfers', fn ($transfers) => $transfers->count() === 2);
+        $response->assertSee('Deposit History (2)');
+        $response->assertSee('Rs. 1,500.00');
+        $response->assertSee('Rs. 500.00');
+        $response->assertDontSee('Rs. 9,999.00');
+        $response->assertDontSee('Rs. 7,777.00');
+    });
+
+    it('hides the Deposit History list when there are no transfers for the period', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=deposit');
+
+        $response->assertDontSee('Deposit History');
+    });
+
     it('shows a balance badge on the Deposit nav tab regardless of which tab is active', function () {
         driverShowAdmin();
         $driver = driverShowDriver();
