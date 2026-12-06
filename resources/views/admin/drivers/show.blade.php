@@ -296,14 +296,28 @@
                                                         <tr>
                                                             <td style="font-size: .75rem;"><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $expense->category_label }}</span></td>
                                                             <td class="fw-semibold" style="color: #c95a26; font-size: .78rem;">Rs. {{ number_format($expense->amount, 2) }}</td>
-                                                            <td class="text-end">
-                                                                @if ($expense->receipt_url)
-                                                                    <a href="{{ $expense->receipt_url }}" target="_blank" class="btn btn-sm btn-light border btn-icon" title="View Receipt" onclick="event.stopPropagation();">
-                                                                        <i class="bi bi-receipt"></i>
-                                                                    </a>
-                                                                @else
-                                                                    &mdash;
-                                                                @endif
+                                                            <td class="text-end" onclick="event.stopPropagation();">
+                                                                <div class="d-inline-flex gap-1">
+                                                                    @if ($expense->receipt_url)
+                                                                        <a href="{{ $expense->receipt_url }}" target="_blank" class="btn btn-sm btn-light border btn-icon" title="View Receipt">
+                                                                            <i class="bi bi-receipt"></i>
+                                                                        </a>
+                                                                    @endif
+                                                                    @can('hires.update')
+                                                                        <button type="button" class="btn btn-sm btn-light border btn-icon" data-bs-toggle="modal" data-bs-target="#modal-edit-expense-{{ $expense->id }}" title="Edit">
+                                                                            <i class="bi bi-pencil"></i>
+                                                                        </button>
+                                                                    @endcan
+                                                                    @can('hires.delete')
+                                                                        <form method="POST" action="{{ route('admin.expenses.destroy', $expense) }}" onsubmit="return confirm('Delete this expense?');">
+                                                                            @csrf
+                                                                            @method('DELETE')
+                                                                            <button type="submit" class="btn btn-sm btn-light border btn-icon text-danger" title="Delete">
+                                                                                <i class="bi bi-trash"></i>
+                                                                            </button>
+                                                                        </form>
+                                                                    @endcan
+                                                                </div>
                                                             </td>
                                                         </tr>
                                                     @endforeach
@@ -333,70 +347,99 @@
                 </div>
             </div>
 
-            <div class="table-responsive">
-                <table class="table align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>Date</th>
-                            <th>Category</th>
-                            <th>Hire</th>
-                            <th>Amount</th>
-                            <th class="text-end">Receipt</th>
-                            @canany(['hires.update', 'hires.delete'])
-                                <th class="text-end">Actions</th>
-                            @endcanany
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($periodExpenses as $expense)
-                            <tr>
-                                <td class="text-muted" style="font-size: .8rem;">{{ $expense->created_at?->format('M j, Y') ?? '—' }}</td>
-                                <td><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $expense->category_label }}</span></td>
-                                <td class="text-muted" style="font-size: .8rem;">
-                                    @if ($expense->hire)
-                                        #{{ $expense->hire_id }} &middot; {{ \App\Models\Hire::TOUR_TYPES[$expense->hire->tour_type] ?? $expense->hire->tour_type }}
-                                    @else
-                                        &mdash;
-                                    @endif
-                                </td>
-                                <td class="fw-semibold" style="color: #c95a26; font-size: .82rem;">Rs. {{ number_format($expense->amount, 2) }}</td>
-                                <td class="text-end">
-                                    @if ($expense->receipt_url)
-                                        <a href="{{ $expense->receipt_url }}" target="_blank" class="btn btn-sm btn-light border btn-icon" title="View Receipt">
-                                            <i class="bi bi-receipt"></i>
-                                        </a>
-                                    @else
-                                        &mdash;
-                                    @endif
-                                </td>
-                                @canany(['hires.update', 'hires.delete'])
-                                    <td class="text-end">
-                                        <div class="d-inline-flex gap-1">
-                                            @can('hires.update')
-                                                <button type="button" class="btn btn-sm btn-light border btn-icon" data-bs-toggle="modal" data-bs-target="#modal-edit-expense-{{ $expense->id }}" title="Edit">
-                                                    <i class="bi bi-pencil"></i>
-                                                </button>
-                                            @endcan
-                                            @can('hires.delete')
-                                                <form method="POST" action="{{ route('admin.expenses.destroy', $expense) }}" onsubmit="return confirm('Delete this expense?');">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-light border btn-icon text-danger" title="Delete">
-                                                        <i class="bi bi-trash"></i>
-                                                    </button>
-                                                </form>
-                                            @endcan
-                                        </div>
-                                    </td>
-                                @endcanany
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="text-center text-muted py-4">No expenses for {{ $periodLabel }}.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+            @php
+                // "All", then one tab per category actually present this
+                // period — ordered by HireExpense::CATEGORIES, not however
+                // they happen to appear in the data.
+                $expenseCategoryPanes = collect(['all' => ['label' => 'All', 'expenses' => $periodExpenses]])
+                    ->merge(
+                        collect(\App\Models\HireExpense::CATEGORIES)
+                            ->filter(fn ($label, $key) => $periodExpenses->where('category', $key)->isNotEmpty())
+                            ->map(fn ($label, $key) => ['label' => $label, 'expenses' => $periodExpenses->where('category', $key)->values()])
+                    );
+                $driverExpensesColspan = auth()->user()->canAny(['hires.update', 'hires.delete']) ? 6 : 5;
+            @endphp
+
+            <ul class="nav nav-pills gap-1 px-3 pt-3" id="driver-expense-category-tabs" role="tablist">
+                @foreach ($expenseCategoryPanes as $key => $pane)
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {{ $key === 'all' ? 'active' : '' }}" style="font-size: .8rem;" id="tab-expense-cat-{{ $key }}" data-bs-toggle="tab" data-bs-target="#pane-expense-cat-{{ $key }}" type="button" role="tab" aria-controls="pane-expense-cat-{{ $key }}" aria-selected="{{ $key === 'all' ? 'true' : 'false' }}">
+                            {{ $pane['label'] }} <span class="badge rounded-pill bg-light text-dark border ms-1">{{ $pane['expenses']->count() }}</span>
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+
+            <div class="tab-content" id="driver-expense-category-tab-content">
+                @foreach ($expenseCategoryPanes as $key => $pane)
+                    <div class="tab-pane fade {{ $key === 'all' ? 'show active' : '' }}" id="pane-expense-cat-{{ $key }}" role="tabpanel" aria-labelledby="tab-expense-cat-{{ $key }}">
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Category</th>
+                                        <th>Hire</th>
+                                        <th>Amount</th>
+                                        <th class="text-end">Receipt</th>
+                                        @canany(['hires.update', 'hires.delete'])
+                                            <th class="text-end">Actions</th>
+                                        @endcanany
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse ($pane['expenses'] as $expense)
+                                        <tr>
+                                            <td class="text-muted" style="font-size: .8rem;">{{ $expense->created_at?->format('M j, Y') ?? '—' }}</td>
+                                            <td><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $expense->category_label }}</span></td>
+                                            <td class="text-muted" style="font-size: .8rem;">
+                                                @if ($expense->hire)
+                                                    #{{ $expense->hire_id }} &middot; {{ \App\Models\Hire::TOUR_TYPES[$expense->hire->tour_type] ?? $expense->hire->tour_type }}
+                                                @else
+                                                    &mdash;
+                                                @endif
+                                            </td>
+                                            <td class="fw-semibold" style="color: #c95a26; font-size: .82rem;">Rs. {{ number_format($expense->amount, 2) }}</td>
+                                            <td class="text-end">
+                                                @if ($expense->receipt_url)
+                                                    <a href="{{ $expense->receipt_url }}" target="_blank" class="btn btn-sm btn-light border btn-icon" title="View Receipt">
+                                                        <i class="bi bi-receipt"></i>
+                                                    </a>
+                                                @else
+                                                    &mdash;
+                                                @endif
+                                            </td>
+                                            @canany(['hires.update', 'hires.delete'])
+                                                <td class="text-end">
+                                                    <div class="d-inline-flex gap-1">
+                                                        @can('hires.update')
+                                                            <button type="button" class="btn btn-sm btn-light border btn-icon" data-bs-toggle="modal" data-bs-target="#modal-edit-expense-{{ $expense->id }}" title="Edit">
+                                                                <i class="bi bi-pencil"></i>
+                                                            </button>
+                                                        @endcan
+                                                        @can('hires.delete')
+                                                            <form method="POST" action="{{ route('admin.expenses.destroy', $expense) }}" onsubmit="return confirm('Delete this expense?');">
+                                                                @csrf
+                                                                @method('DELETE')
+                                                                <button type="submit" class="btn btn-sm btn-light border btn-icon text-danger" title="Delete">
+                                                                    <i class="bi bi-trash"></i>
+                                                                </button>
+                                                            </form>
+                                                        @endcan
+                                                    </div>
+                                                </td>
+                                            @endcanany
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="{{ $driverExpensesColspan }}" class="text-center text-muted py-4">No {{ $key === 'all' ? '' : $pane['label'].' ' }}expenses for {{ $periodLabel }}.</td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @elseif ($tab === 'salary')
             <div class="p-3">
@@ -797,7 +840,16 @@
     @endcan
 
     @can('hires.update')
-        @foreach ($periodExpenses as $expense)
+        @php
+            // Every expense shown anywhere on this page — the Expenses tab's
+            // own list, plus each hire's expenses on the Hires tab — needs
+            // its own edit modal. The two sets usually overlap completely,
+            // but an expense logged in a different calendar month than its
+            // hire's effective month would only appear in one; unique() by
+            // id avoids ever rendering the same modal id twice.
+            $allExpenseModals = $periodExpenses->merge($periodHires->flatMap(fn ($hire) => $hire->expenses))->unique('id');
+        @endphp
+        @foreach ($allExpenseModals as $expense)
             <x-modal id="modal-edit-expense-{{ $expense->id }}" title="Edit Expense">
                 <form id="form-edit-expense-{{ $expense->id }}" method="POST" action="{{ route('admin.expenses.update', $expense) }}">
                     @csrf

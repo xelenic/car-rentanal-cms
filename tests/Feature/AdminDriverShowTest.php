@@ -279,6 +279,56 @@ describe('the Earnings tab\'s hire rows', function () {
 
         $response->assertSee('No expenses logged for this hire.');
     });
+
+    it('offers Edit and Delete on a hire\'s own expenses, gated by hires.update and hires.delete', function () {
+        driverShowAdmin(['drivers.view', 'hires.update', 'hires.delete']);
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00']);
+        $expense = HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSee('modal-edit-expense-'.$expense->id, false);
+        $response->assertSee(route('admin.expenses.update', $expense), false);
+        $response->assertSee(route('admin.expenses.destroy', $expense), false);
+    });
+
+    it('hides Edit and Delete on a hire\'s own expenses from someone without those permissions', function () {
+        driverShowAdmin(['drivers.view']);
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00']);
+        $expense = HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertDontSee('modal-edit-expense-'.$expense->id, false);
+        $response->assertDontSee(route('admin.expenses.destroy', $expense), false);
+    });
+
+    it('can edit and delete a hire\'s own expense from the Hires tab\'s panel, even when logged in a different month than the hire', function () {
+        driverShowAdmin(['drivers.view', 'hires.update', 'hires.delete']);
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00']);
+        test()->travelTo(Carbon::parse('2026-10-01 10:00:00'));
+        // Logged the next month, so it falls outside the Expenses tab's own
+        // $periodExpenses query for September — the Hires tab's panel must
+        // still get its own edit modal.
+        $expense = HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+        test()->travelTo(Carbon::parse('2026-09-16 12:00:00'));
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSee('modal-edit-expense-'.$expense->id, false);
+
+        $editResponse = $this->put(route('admin.expenses.update', $expense), ['category' => 'parking', 'amount' => 777]);
+        $editResponse->assertRedirect();
+        expect($expense->refresh()->category)->toBe('parking');
+        expect((float) $expense->amount)->toBe(777.0);
+
+        $deleteResponse = $this->delete(route('admin.expenses.destroy', $expense));
+        $deleteResponse->assertRedirect();
+        expect(HireExpense::find($expense->id))->toBeNull();
+    });
 });
 
 describe('exporting the Hires tab as CSV', function () {
@@ -493,6 +543,54 @@ it('defaults to the Earnings tab, and switches to Expenses only when asked', fun
     $expensesTab->assertOk()->assertViewHas('tab', 'expenses');
     $expensesTab->assertSee('Fuel');
     $expensesTab->assertSee('Rs. 1,234.00');
+});
+
+describe('the Expenses tab\'s category sub-tabs', function () {
+    it('only offers an "All" tab plus one per category actually logged this period, in category order', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        test()->travelTo(Carbon::parse('2026-09-16 12:00:00'));
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'parking', 'amount' => 100]);
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 200]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=expenses');
+
+        $response->assertOk();
+        // CATEGORIES order is fuel, repair, emergency, highway, food, room,
+        // parking, others — so Fuel's tab must come before Parking's, even
+        // though Parking was created first.
+        $response->assertSeeInOrder(['All', 'Fuel', 'Parking Tickets']);
+        $response->assertDontSee('Vehicle Repair');
+        $response->assertDontSee('Driver Foods');
+    });
+
+    it('splits each category\'s rows and total into its own tab pane, not mixed with the others', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00']);
+        test()->travelTo(Carbon::parse('2026-09-16 12:00:00'));
+        HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 300]);
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'parking', 'amount' => 150]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=expenses');
+
+        $response->assertSee('pane-expense-cat-fuel', false);
+        $response->assertSee('pane-expense-cat-parking', false);
+        // The Fuel pane's own badge count — 2 of the 3 total expenses.
+        $response->assertSeeInOrder(['tab-expense-cat-fuel', 'Fuel', '2'], false);
+        $response->assertSeeInOrder(['tab-expense-cat-parking', 'Parking Tickets', '1'], false);
+    });
+
+    it('shows a friendly empty state for a category with nothing logged this period — but that tab never appears on its own', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=expenses');
+
+        $response->assertSee('No expenses for September 2026.');
+        $response->assertDontSee('Fuel');
+    });
 });
 
 describe('Make Payroll (Salary tab)', function () {
