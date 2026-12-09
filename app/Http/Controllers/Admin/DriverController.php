@@ -140,7 +140,10 @@ class DriverController extends Controller implements HasMiddleware
         $hires = Hire::query()
             ->counted()
             ->where('driver_id', $driver->id)
-            ->with(['customer', 'vehicle', 'expenses'])
+            ->with([
+                'customer', 'vehicle', 'expenses', 'package',
+                'fromLocation.location', 'toLocation.location', 'stayLocations.location',
+            ])
             ->get()
             ->sortByDesc(fn (Hire $hire) => $hire->effective_month_date)
             ->values();

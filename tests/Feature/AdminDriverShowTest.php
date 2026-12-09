@@ -222,6 +222,44 @@ describe('the Earnings tab\'s hire rows', function () {
         $response->assertSee(route('admin.hires.index', ['driver_id' => $driver->id, 'hire_id' => $hire->id]));
     });
 
+    it('shows each hire\'s destination, drawn from its own from/to locations', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00']);
+        \App\Models\HireLocation::create(['hire_id' => $hire->id, 'role' => 'from', 'location_id' => \App\Models\Location::create(['name' => 'ZZZ Colombo Fort', 'latitude' => 6.9344, 'longitude' => 79.8428])->id]);
+        \App\Models\HireLocation::create(['hire_id' => $hire->id, 'role' => 'to', 'location_id' => \App\Models\Location::create(['name' => 'ZZZ Kandy', 'latitude' => 7.2906, 'longitude' => 80.6337])->id]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertOk();
+        $response->assertSeeInOrder(['ZZZ Colombo Fort', 'ZZZ Kandy']);
+    });
+
+    it('shows a multi day hire\'s destination as its stay locations in order', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00', 'tour_type' => 'multi_day']);
+        \App\Models\HireLocation::create(['hire_id' => $hire->id, 'role' => 'stay', 'day_number' => 1, 'order' => 1, 'location_id' => \App\Models\Location::create(['name' => 'ZZZ Sigiriya', 'latitude' => 7.95, 'longitude' => 80.76])->id]);
+        \App\Models\HireLocation::create(['hire_id' => $hire->id, 'role' => 'stay', 'day_number' => 2, 'order' => 1, 'location_id' => \App\Models\Location::create(['name' => 'ZZZ Ella', 'latitude' => 6.87, 'longitude' => 81.05])->id]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertOk();
+        $response->assertSeeInOrder(['ZZZ Sigiriya', 'ZZZ Ella']);
+    });
+
+    it('shows a package hire\'s destination as the package name', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $package = \App\Models\Package::create(['name' => 'ZZZ Hill Country Package', 'hours' => 24, 'price' => 5000]);
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00', 'tour_type' => 'package', 'package_id' => $package->id]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertOk();
+        $response->assertSee('ZZZ Hill Country Package');
+    });
+
     it('offers no hire link or actions to someone without any hires permission', function () {
         driverShowAdmin(['drivers.view']);
         $driver = driverShowDriver();

@@ -233,6 +233,7 @@
                             <th>Customer</th>
                             <th>Vehicle</th>
                             <th>Type</th>
+                            <th>Destination</th>
                             <th>Full Value</th>
                             <th>Commission</th>
                             <th>Status</th>
@@ -243,7 +244,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @php $driverHiresColspan = auth()->user()->canAny(['hires.view', 'hires.update', 'hires.delete']) ? 9 : 8; @endphp
+                        @php $driverHiresColspan = auth()->user()->canAny(['hires.view', 'hires.update', 'hires.delete']) ? 10 : 9; @endphp
                         @forelse ($periodHires as $hire)
                             @php
                                 $hireDetailUrl = route('admin.hires.index', ['driver_id' => $driver->id, 'hire_id' => $hire->id]);
@@ -254,6 +255,17 @@
                                 <td style="font-size: .8rem;">{{ $hire->customer->name ?? '—' }}</td>
                                 <td class="text-muted" style="font-size: .8rem;">{{ $hire->vehicle->model ?? '—' }}</td>
                                 <td><span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">{{ \App\Models\Hire::TOUR_TYPES[$hire->tour_type] ?? $hire->tour_type }}</span></td>
+                                <td class="text-muted" style="font-size: .75rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis;">
+                                    @if ($hire->tour_type === 'package')
+                                        {{ $hire->package?->name ?? '—' }}
+                                    @elseif ($hire->tour_type === 'multi_day')
+                                        {{ $hire->stayLocations->pluck('location.name')->join(' → ') ?: '—' }}
+                                    @elseif ($hire->tour_type === 'day_tour' && $hire->stayLocations->isNotEmpty())
+                                        {{ collect([$hire->fromLocation?->location?->name])->concat($hire->stayLocations->pluck('location.name'))->push($hire->toLocation?->location?->name)->filter()->join(' → ') }}
+                                    @else
+                                        {{ $hire->fromLocation?->location?->name ?? '—' }} → {{ $hire->toLocation?->location?->name ?? '—' }}
+                                    @endif
+                                </td>
                                 <td class="text-muted" style="font-size: .8rem;">Rs. {{ number_format($hire->hire_full_value, 2) }}</td>
                                 <td class="fw-semibold" style="color: #1baf7a; font-size: .8rem;">Rs. {{ number_format($hire->commission, 2) }}</td>
                                 <td><span class="badge rounded-pill bg-light text-dark border">{{ $hire->status_label }}</span></td>
