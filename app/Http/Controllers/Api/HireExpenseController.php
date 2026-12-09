@@ -55,6 +55,7 @@ class HireExpenseController extends Controller
         $data = $request->validate([
             'category' => ['nullable', 'string', Rule::in(array_keys(HireExpense::CATEGORIES))],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'reason' => ['nullable', 'string', 'max:255'],
             'receipt' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:8192'],
         ]);
 
@@ -67,6 +68,7 @@ class HireExpenseController extends Controller
             'driver_id' => $hire->driver_id,
             'category' => $data['category'] ?? 'fuel',
             'amount' => $data['amount'],
+            'reason' => $data['reason'] ?? null,
             'receipt_path' => $receiptPath,
         ]);
 
@@ -92,6 +94,7 @@ class HireExpenseController extends Controller
         $data = $request->validate([
             'category' => ['nullable', 'string', Rule::in(array_keys(HireExpense::CATEGORIES))],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'reason' => ['nullable', 'string', 'max:255'],
             'receipt' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:8192'],
         ]);
 
@@ -104,12 +107,50 @@ class HireExpenseController extends Controller
             'driver_id' => $driver->id,
             'category' => $data['category'] ?? 'fuel',
             'amount' => $data['amount'],
+            'reason' => $data['reason'] ?? null,
             'receipt_path' => $receiptPath,
         ]);
 
         return response()->json([
             'data' => new DriverExpenseResource($expense),
         ], 201);
+    }
+
+    /**
+     * Lets a driver fix a category/amount/reason mistake on their own
+     * expense entry (hire-tied or standalone) — the receipt itself isn't
+     * replaceable here, mirroring the admin panel's own edit.
+     */
+    public function update(Request $request, HireExpense $hireExpense): JsonResponse
+    {
+        $this->authorizeOwnsExpense($request, $hireExpense);
+
+        $data = $request->validate([
+            'category' => ['required', 'string', Rule::in(array_keys(HireExpense::CATEGORIES))],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $hireExpense->update([
+            'category' => $data['category'],
+            'amount' => $data['amount'],
+            'reason' => $data['reason'] ?? null,
+        ]);
+
+        return response()->json(['data' => new DriverExpenseResource($hireExpense->fresh('hire'))]);
+    }
+
+    public function destroy(Request $request, HireExpense $hireExpense): JsonResponse
+    {
+        $this->authorizeOwnsExpense($request, $hireExpense);
+
+        if ($hireExpense->receipt_path) {
+            Storage::disk('public')->delete($hireExpense->receipt_path);
+        }
+
+        $hireExpense->delete();
+
+        return response()->json(['message' => 'Expense deleted.']);
     }
 
     public function receipt(HireExpense $hireExpense): Response
@@ -131,5 +172,12 @@ class HireExpenseController extends Controller
         $driver = $request->user()->driver;
 
         abort_if(! $driver || $hire->driver_id !== $driver->id, 403);
+    }
+
+    private function authorizeOwnsExpense(Request $request, HireExpense $hireExpense): void
+    {
+        $driver = $request->user()->driver;
+
+        abort_if(! $driver || $hireExpense->driver_id !== $driver->id, 403);
     }
 }

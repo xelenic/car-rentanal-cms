@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['hire_id', 'driver_id', 'category', 'amount', 'receipt_path'])]
+#[Fillable(['hire_id', 'driver_id', 'category', 'amount', 'reason', 'receipt_path'])]
 class HireExpense extends Model
 {
     public const CATEGORIES = [

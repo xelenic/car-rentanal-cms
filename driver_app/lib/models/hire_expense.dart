@@ -21,6 +21,10 @@ class HireExpense {
   final String category;
   final String categoryLabel;
   final double amount;
+
+  /// What the driver spent it on, in their own words — optional, shown
+  /// alongside the amount wherever this expense is listed.
+  final String? reason;
   final String? receiptUrl;
   final DateTime? createdAt;
 
@@ -31,6 +35,7 @@ class HireExpense {
     required this.category,
     required this.categoryLabel,
     required this.amount,
+    this.reason,
     this.receiptUrl,
     this.createdAt,
   });
@@ -43,6 +48,7 @@ class HireExpense {
       category: json['category'] as String,
       categoryLabel: json['category_label'] as String,
       amount: (json['amount'] as num).toDouble(),
+      reason: json['reason'] as String?,
       receiptUrl: json['receipt_url'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)

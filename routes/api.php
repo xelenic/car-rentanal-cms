@@ -50,6 +50,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/driver/hires/{hire}', [DriverHireController::class, 'show']);
     Route::get('/driver/expenses', [HireExpenseController::class, 'driverIndex']);
     Route::post('/driver/expenses', [HireExpenseController::class, 'storeForDriver']);
+    Route::put('/driver/expenses/{hireExpense}', [HireExpenseController::class, 'update']);
+    Route::delete('/driver/expenses/{hireExpense}', [HireExpenseController::class, 'destroy']);
     Route::get('/driver/salary', [DriverSalaryController::class, 'index']);
     Route::get('/driver/salary-advances', [SalaryAdvanceController::class, 'index']);
     Route::post('/driver/salary-advances', [SalaryAdvanceController::class, 'store']);

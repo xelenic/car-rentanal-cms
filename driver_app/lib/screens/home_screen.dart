@@ -11,6 +11,7 @@ import '../services/api_client.dart';
 import '../services/background_tracking.dart';
 import '../theme/app_theme.dart';
 import '../widgets/initials_avatar.dart';
+import 'completed_hires_screen.dart';
 import 'hire_detail_screen.dart';
 import 'login_screen.dart';
 import 'my_tours_screen.dart';
@@ -165,6 +166,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     onMyTours: () => _open(const MyToursScreen()),
                     onSalary: () => _open(const SalaryScreen()),
                     onSalaryAdvance: () => _open(const SalaryAdvanceScreen()),
+                    onCompletedHires: () => _open(const CompletedHiresScreen()),
                   ),
                   _PendingHiresSection(hires: data.pendingHires, onReturn: _refreshQuietly),
                 ],
@@ -252,12 +254,14 @@ class _QuickAccessGrid extends StatefulWidget {
   final VoidCallback onMyTours;
   final VoidCallback onSalary;
   final VoidCallback onSalaryAdvance;
+  final VoidCallback onCompletedHires;
 
   const _QuickAccessGrid({
     required this.onOverview,
     required this.onMyTours,
     required this.onSalary,
     required this.onSalaryAdvance,
+    required this.onCompletedHires,
   });
 
   @override
@@ -306,6 +310,13 @@ class _QuickAccessGridState extends State<_QuickAccessGrid> with SingleTickerPro
         icon: Icons.request_quote_rounded,
         color: const Color(0xFF8B5CF6),
         onTap: widget.onSalaryAdvance,
+      ),
+      _QuickAccessItem(
+        title: 'Completed Hires',
+        subtitle: 'Finished tours',
+        icon: Icons.check_circle_rounded,
+        color: AppColors.info,
+        onTap: widget.onCompletedHires,
       ),
     ];
 

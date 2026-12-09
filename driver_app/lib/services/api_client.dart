@@ -468,6 +468,7 @@ class ApiClient {
     int hireId, {
     required String category,
     required double amount,
+    String? reason,
     List<int>? receiptBytes,
     String? receiptFilename,
   }) async {
@@ -478,6 +479,7 @@ class ApiClient {
     request.headers.addAll(await _headers(auth: true)..remove('Content-Type'));
     request.fields['category'] = category;
     request.fields['amount'] = amount.toString();
+    if (reason != null && reason.isNotEmpty) request.fields['reason'] = reason;
     if (receiptBytes != null && receiptFilename != null) {
       request.files.add(http.MultipartFile.fromBytes(
         'receipt',
@@ -503,6 +505,7 @@ class ApiClient {
   Future<HireExpense> addStandaloneExpense({
     required String category,
     required double amount,
+    String? reason,
     List<int>? receiptBytes,
     String? receiptFilename,
   }) async {
@@ -513,6 +516,7 @@ class ApiClient {
     request.headers.addAll(await _headers(auth: true)..remove('Content-Type'));
     request.fields['category'] = category;
     request.fields['amount'] = amount.toString();
+    if (reason != null && reason.isNotEmpty) request.fields['reason'] = reason;
     if (receiptBytes != null && receiptFilename != null) {
       request.files.add(http.MultipartFile.fromBytes(
         'receipt',
@@ -528,6 +532,43 @@ class ApiClient {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       return HireExpense.fromJson(data['data'] as Map<String, dynamic>);
     }
+
+    throw ApiException(_extractError(response));
+  }
+
+  /// Edits an expense the driver logged themselves (hire-tied or
+  /// standalone) — the receipt photo, if any, is left as it was.
+  Future<HireExpense> updateExpense(
+    int expenseId, {
+    required String category,
+    required double amount,
+    String? reason,
+  }) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/driver/expenses/$expenseId'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({
+        'category': category,
+        'amount': amount,
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      }),
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return HireExpense.fromJson(data['data'] as Map<String, dynamic>);
+    }
+
+    throw ApiException(_extractError(response));
+  }
+
+  Future<void> deleteExpense(int expenseId) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/driver/expenses/$expenseId'),
+      headers: await _headers(auth: true),
+    );
+
+    if (response.statusCode == 200) return;
 
     throw ApiException(_extractError(response));
   }

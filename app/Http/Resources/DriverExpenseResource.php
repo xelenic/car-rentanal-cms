@@ -18,6 +18,7 @@ class DriverExpenseResource extends JsonResource
             'category' => $this->category,
             'category_label' => HireExpense::CATEGORIES[$this->category] ?? $this->category,
             'amount' => (float) $this->amount,
+            'reason' => $this->reason,
             'receipt_url' => $this->receipt_url,
             'created_at' => $this->created_at?->toIso8601String(),
         ];

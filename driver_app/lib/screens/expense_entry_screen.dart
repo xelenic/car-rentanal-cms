@@ -37,6 +37,7 @@ class ExpenseEntryScreen extends StatefulWidget {
 
 class _ExpenseEntryScreenState extends State<ExpenseEntryScreen> {
   final _amountController = TextEditingController();
+  final _reasonController = TextEditingController();
   final _picker = ImagePicker();
 
   XFile? _photo;
@@ -56,6 +57,7 @@ class _ExpenseEntryScreenState extends State<ExpenseEntryScreen> {
   @override
   void dispose() {
     _amountController.dispose();
+    _reasonController.dispose();
     super.dispose();
   }
 
@@ -170,12 +172,14 @@ class _ExpenseEntryScreenState extends State<ExpenseEntryScreen> {
 
     try {
       final bytes = _photo != null ? await _photo!.readAsBytes() : null;
+      final reason = _reasonController.text.trim();
       final hire = widget.hire;
       if (hire != null) {
         await ApiClient.instance.addExpense(
           hire.id,
           category: widget.category,
           amount: amount,
+          reason: reason.isEmpty ? null : reason,
           receiptBytes: bytes,
           receiptFilename: _photo?.name,
         );
@@ -183,12 +187,14 @@ class _ExpenseEntryScreenState extends State<ExpenseEntryScreen> {
         await ApiClient.instance.addStandaloneExpense(
           category: widget.category,
           amount: amount,
+          reason: reason.isEmpty ? null : reason,
           receiptBytes: bytes,
           receiptFilename: _photo?.name,
         );
       }
       if (!mounted) return;
       _amountController.clear();
+      _reasonController.clear();
       setState(() => _photo = null);
       await _loadHistory();
       if (!mounted) return;
@@ -237,6 +243,13 @@ class _ExpenseEntryScreenState extends State<ExpenseEntryScreen> {
                     labelText: 'Amount',
                     prefixText: 'Rs. ',
                   ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _reasonController,
+                  maxLines: 2,
+                  style: TextStyle(color: AppColors.textPrimary),
+                  decoration: const InputDecoration(labelText: 'Reason (optional)'),
                 ),
                 const SizedBox(height: 14),
                 _PhotoPicker(
@@ -435,6 +448,13 @@ class _HistoryTile extends StatelessWidget {
                     fontSize: 13,
                   ),
                 ),
+                if (expense.reason != null && expense.reason!.isNotEmpty)
+                  Text(
+                    expense.reason!,
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 if (expense.createdAt != null)
                   Text(
                     dateFormat.format(expense.createdAt!.toLocal()),
