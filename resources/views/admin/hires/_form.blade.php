@@ -339,4 +339,17 @@
             <div class="invalid-feedback">{{ $formErrors->first('payment_type') }}</div>
         @endif
     </div>
+
+    <div class="col-md-6">
+        <label for="{{ $idPrefix }}-status" class="form-label">Status</label>
+        @php $hireStatus = $isActive ? old('status') : ($hire?->status ?? 'pending'); @endphp
+        <select id="{{ $idPrefix }}-status" name="status" class="form-select @if ($formErrors->has('status')) is-invalid @endif" required>
+            @foreach (\App\Models\Hire::STATUSES as $value => $label)
+                <option value="{{ $value }}" {{ $hireStatus === $value ? 'selected' : '' }}>{{ $label }}</option>
+            @endforeach
+        </select>
+        @if ($formErrors->has('status'))
+            <div class="invalid-feedback">{{ $formErrors->first('status') }}</div>
+        @endif
+    </div>
 </div>

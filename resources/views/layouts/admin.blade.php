@@ -364,6 +364,28 @@
         .modal-footer { padding: .75rem 1.1rem; border-top: 1px solid var(--border-color); }
         .invalid-feedback { font-size: .72rem; }
         .is-invalid { border-color: #dc3545 !important; }
+
+        .page-print-btn { white-space: nowrap; }
+
+        /* Printing / "Save as PDF": every admin page shares this layout, so
+           hiding the chrome (sidebar, topbar, buttons/forms/modals) here —
+           rather than per page — makes every page printable at once. What's
+           left is just the page title and its cards/tables. */
+        @media print {
+            .sidebar, .sidebar-backdrop, .sidebar-toggle-btn, .topbar,
+            .no-print, .btn, .dropdown, .modal, .pagination, nav {
+                display: none !important;
+            }
+
+            .app-shell { display: block; }
+            .main { display: block; }
+            .content { padding: 0; }
+            .page-header { padding: 0 0 .75rem; }
+            body { background: #fff; }
+            a { color: inherit; text-decoration: none; }
+            .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+            .table-responsive { overflow: visible !important; }
+        }
     </style>
 
     @stack('styles')
@@ -666,9 +688,14 @@
                         <p>@yield('subtitle')</p>
                     @endif
                 </div>
-                @hasSection('actions')
-                    <div>@yield('actions')</div>
-                @endif
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-light border btn-sm page-print-btn no-print" onclick="window.print()">
+                        <i class="bi bi-printer"></i> Print / Save as PDF
+                    </button>
+                    @hasSection('actions')
+                        <div>@yield('actions')</div>
+                    @endif
+                </div>
             </div>
 
             <main class="content">

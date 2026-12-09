@@ -327,6 +327,67 @@ describe('keeping the filter after editing, deleting or paying a hire', function
     });
 });
 
+describe('the create/edit form\'s Status field', function () {
+    it('shows the New Hire form with Pending selected by default and every status offered', function () {
+        hiresAdmin(['hires.view', 'hires.create']);
+
+        $response = $this->get('/admin/hires');
+
+        $response->assertOk();
+        foreach (\App\Models\Hire::STATUSES as $label) {
+            $response->assertSee($label);
+        }
+        $response->assertSeeInOrder(['id="create-status"', 'value="pending" selected'], false);
+    });
+
+    it('defaults the Edit Hire form\'s Status select to that hire\'s current status', function () {
+        hiresAdmin(['hires.view', 'hires.update']);
+        $hire = filterHire(['status' => 'started']);
+
+        $response = $this->get('/admin/hires');
+
+        $response->assertOk();
+        $response->assertSeeInOrder(["id=\"edit-{$hire->id}-status\"", 'value="started" selected'], false);
+    });
+
+    it('creates a new hire with the chosen status', function () {
+        hiresAdmin(['hires.view', 'hires.create']);
+        $customer = filterCustomer();
+
+        $this->post('/admin/hires', [
+            'form_id' => 'create',
+            'tour_type' => 'drop_pickup',
+            'customer_id' => $customer->id,
+            'hire_full_value' => 5000,
+            'our_hire_value' => 3500,
+            'payment_type' => 'cash',
+            'from_location_name' => 'ZZZ From',
+            'to_location_name' => 'ZZZ To',
+            'status' => 'started',
+        ])->assertRedirect();
+
+        expect(Hire::where('customer_id', $customer->id)->first()->status)->toBe('started');
+    });
+
+    it('leaves a newly created hire pending when no status is chosen', function () {
+        hiresAdmin(['hires.view', 'hires.create']);
+        $customer = filterCustomer();
+
+        $this->post('/admin/hires', [
+            'form_id' => 'create',
+            'tour_type' => 'drop_pickup',
+            'customer_id' => $customer->id,
+            'hire_full_value' => 5000,
+            'our_hire_value' => 3500,
+            'payment_type' => 'cash',
+            'from_location_name' => 'ZZZ From',
+            'to_location_name' => 'ZZZ To',
+        ])->assertRedirect();
+
+        expect(Hire::where('customer_id', $customer->id)->first()->status)->toBe('pending');
+    });
+});
+
 it('combines every new filter together', function () {
     hiresAdmin();
     $nimal = filterDriver('ZZZ Nimal');
