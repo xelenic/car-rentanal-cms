@@ -21,6 +21,33 @@ class DriverArrearsLoanDeduction {
   }
 }
 
+/// One bank-slip transfer behind a month's "Already Transferred" total —
+/// mirrors App\Http\Resources\DriverDepositTransferResource.
+class DriverDepositTransfer {
+  const DriverDepositTransfer({
+    required this.id,
+    required this.amount,
+    required this.createdAt,
+    this.slipUrl,
+  });
+
+  final int id;
+  final double amount;
+  final DateTime? createdAt;
+
+  /// Link to the uploaded slip image, if one was attached — null means none.
+  final String? slipUrl;
+
+  factory DriverDepositTransfer.fromJson(Map<String, dynamic> json) {
+    return DriverDepositTransfer(
+      id: json['id'] as int,
+      amount: _number(json['amount']),
+      createdAt: json['created_at'] == null ? null : DateTime.tryParse(json['created_at'] as String),
+      slipUrl: json['slip_url'] as String?,
+    );
+  }
+}
+
 /// A deficit from an earlier month, converted into a loan deducted from
 /// future salary — mirrors App\Models\DriverArrearsLoan.
 class DriverArrearsLoan {
@@ -71,6 +98,7 @@ class DriverDeposit {
     required this.netSalaryPayable,
     required this.finalNetPayable,
     required this.unresolvedDeficit,
+    this.depositTransfers = const [],
     this.arrearsLoans = const [],
   });
 
@@ -87,6 +115,10 @@ class DriverDeposit {
   final double netSalaryPayable;
   final double finalNetPayable;
   final double unresolvedDeficit;
+
+  /// Every individual bank-slip transfer behind [transferredTotal], most
+  /// recent first — the Deposit tab's own history list.
+  final List<DriverDepositTransfer> depositTransfers;
   final List<DriverArrearsLoan> arrearsLoans;
 
   /// There's any deposit or transfer activity at all for this period, worth
@@ -109,6 +141,9 @@ class DriverDeposit {
       netSalaryPayable: _number(deposit['net_salary_payable']),
       finalNetPayable: _number(deposit['final_net_payable']),
       unresolvedDeficit: _number(deposit['unresolved_deficit']),
+      depositTransfers: (json['deposit_transfers'] as List<dynamic>? ?? [])
+          .map((e) => DriverDepositTransfer.fromJson(e as Map<String, dynamic>))
+          .toList(),
       arrearsLoans: (json['arrears_loans'] as List<dynamic>? ?? [])
           .map((e) => DriverArrearsLoan.fromJson(e as Map<String, dynamic>))
           .toList(),

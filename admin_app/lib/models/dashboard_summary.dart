@@ -17,6 +17,7 @@ class DashboardVehicleCard {
     required this.expensesTotal,
     required this.salaryTotal,
     required this.profitTotal,
+    required this.creditHireValueTotal,
   });
 
   final int id;
@@ -29,6 +30,10 @@ class DashboardVehicleCard {
   final double salaryTotal;
   final double profitTotal;
 
+  /// Full value of this vehicle's hires paid on credit — cash still owed to
+  /// the company, not yet collected.
+  final double creditHireValueTotal;
+
   factory DashboardVehicleCard.fromJson(Map<String, dynamic> json) {
     return DashboardVehicleCard(
       id: json['id'] as int,
@@ -40,6 +45,7 @@ class DashboardVehicleCard {
       expensesTotal: _number(json['expenses_total']),
       salaryTotal: _number(json['salary_total']),
       profitTotal: _number(json['profit_total']),
+      creditHireValueTotal: _number(json['credit_hire_value_total']),
     );
   }
 }
@@ -58,6 +64,7 @@ class DashboardSummary {
     required this.expensesTotal,
     required this.salaryTotal,
     required this.profitTotal,
+    required this.creditHireValueTotal,
     required this.deltas,
     required this.vehicleCards,
   });
@@ -72,6 +79,10 @@ class DashboardSummary {
   final double expensesTotal;
   final double salaryTotal;
   final double profitTotal;
+
+  /// Full value of this month's hires paid on credit — cash still owed to
+  /// the company, not yet collected.
+  final double creditHireValueTotal;
 
   /// Percent change vs. the previous month, keyed the same as the summary
   /// fields above (e.g. 'hire_full_value_total') — null means "not
@@ -94,6 +105,7 @@ class DashboardSummary {
       expensesTotal: _number(summary['expenses_total']),
       salaryTotal: _number(summary['salary_total']),
       profitTotal: _number(summary['profit_total']),
+      creditHireValueTotal: _number(summary['credit_hire_value_total']),
       deltas: rawDeltas.map((key, value) => MapEntry(key, value == null ? null : _number(value))),
       vehicleCards: (json['vehicle_cards'] as List<dynamic>? ?? [])
           .map((e) => DashboardVehicleCard.fromJson(e as Map<String, dynamic>))

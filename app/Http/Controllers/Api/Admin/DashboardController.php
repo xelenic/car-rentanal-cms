@@ -36,6 +36,7 @@ class DashboardController extends Controller
             'expenses_total' => $current['expenses_total'],
             'salary_total' => $current['salary_total'],
             'profit_total' => $current['profit_total'],
+            'credit_hire_value_total' => $current['credit_hire_value_total'],
         ];
 
         $deltas = [
@@ -45,6 +46,7 @@ class DashboardController extends Controller
             'expenses_total' => $this->percentDelta($current['expenses_total'], $previous['expenses_total']),
             'salary_total' => $this->percentDelta($current['salary_total'], $previous['salary_total']),
             'profit_total' => $this->percentDelta($current['profit_total'], $previous['profit_total']),
+            'credit_hire_value_total' => $this->percentDelta($current['credit_hire_value_total'], $previous['credit_hire_value_total']),
         ];
 
         return response()->json([
@@ -82,6 +84,7 @@ class DashboardController extends Controller
                 'expenses_total' => $data['expenses_total'],
                 'salary_total' => $data['salary'],
                 'profit_total' => ProfitCalculator::profitFrom($data, $leasingInstallmentTotal, $repairCostTotal),
+                'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
             ];
         })->values()->all();
     }
@@ -105,6 +108,7 @@ class DashboardController extends Controller
                 ProfitCalculator::leasingInstallmentTotalFor($year, $month),
                 ProfitCalculator::repairCostTotalFor($year, $month),
             ),
+            'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
         ];
     }
 

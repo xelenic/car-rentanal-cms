@@ -1231,12 +1231,14 @@ Map<String, dynamic> vehicleStatsJson({
   int completed = 0,
   int cancelled = 0,
   int running = 0,
+  num credit = 0,
 }) =>
     {
       'hire_count': hireCount,
       'hire_full_value_total': full,
       'our_hire_value_total': our,
       'commission_total': full - our,
+      'credit_hire_value_total': credit,
       'month': {'hire_count': monthCount, 'hire_full_value_total': monthFull, 'commission_total': 0},
       'counts': {
         'all': all,
@@ -1410,7 +1412,12 @@ List<Map<String, dynamic>> defaultExpenseCategories() {
 /// GET /admin/dashboard's shape with every figure at zero — OverviewScreen
 /// renders fine against this with no further setup; a test that cares about
 /// specific numbers passes FakeServer(dashboard: dashboardJson(...)) instead.
-Map<String, dynamic> defaultDashboardJson({int year = 2026, int month = 9, List<Map<String, dynamic>>? vehicleCards}) {
+Map<String, dynamic> defaultDashboardJson({
+  int year = 2026,
+  int month = 9,
+  num creditHireValueTotal = 0,
+  List<Map<String, dynamic>>? vehicleCards,
+}) {
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
@@ -1427,6 +1434,7 @@ Map<String, dynamic> defaultDashboardJson({int year = 2026, int month = 9, List<
       'expenses_total': 0,
       'salary_total': 0,
       'profit_total': 0,
+      'credit_hire_value_total': creditHireValueTotal,
     },
     'deltas': {
       'hire_full_value_total': null,
@@ -1435,6 +1443,7 @@ Map<String, dynamic> defaultDashboardJson({int year = 2026, int month = 9, List<
       'expenses_total': null,
       'salary_total': null,
       'profit_total': null,
+      'credit_hire_value_total': null,
     },
     'vehicle_cards': vehicleCards ?? [],
   };
@@ -1453,6 +1462,7 @@ Map<String, dynamic> defaultDriverSummaryJson({
   num commissionTotal = 0,
   num expensesTotal = 0,
   num salaryPayable = 0,
+  num creditHireValueTotal = 0,
   String? payrollStatus,
 }) {
   const monthNames = [
@@ -1471,6 +1481,7 @@ Map<String, dynamic> defaultDriverSummaryJson({
       'commission_total': commissionTotal,
       'expenses_total': expensesTotal,
       'salary_payable': salaryPayable,
+      'credit_hire_value_total': creditHireValueTotal,
     },
     'payroll_status': payrollStatus,
   };
@@ -1492,6 +1503,7 @@ Map<String, dynamic> defaultDriverDepositJson({
   num netSalaryPayable = 0,
   num finalNetPayable = 0,
   num unresolvedDeficit = 0,
+  List<Map<String, dynamic>>? depositTransfers,
   List<Map<String, dynamic>>? arrearsLoans,
 }) {
   const monthNames = [
@@ -1514,9 +1526,24 @@ Map<String, dynamic> defaultDriverDepositJson({
       'final_net_payable': finalNetPayable,
       'unresolved_deficit': unresolvedDeficit,
     },
+    'deposit_transfers': depositTransfers ?? [],
     'arrears_loans': arrearsLoans ?? [],
   };
 }
+
+/// One deposit transfer in GET /admin/drivers/{id}/deposit's shape.
+Map<String, dynamic> driverDepositTransferJson({
+  required int id,
+  num amount = 500,
+  String createdAt = '2026-09-10T09:00:00+00:00',
+  String? slipUrl = 'https://example.test/deposit-slips/zzz.jpg',
+}) =>
+    {
+      'id': id,
+      'amount': amount,
+      'created_at': createdAt,
+      'slip_url': slipUrl,
+    };
 
 /// One arrears loan in GET /admin/drivers/{id}/deposit's shape.
 Map<String, dynamic> driverArrearsLoanJson({
@@ -1544,6 +1571,7 @@ Map<String, dynamic> dashboardVehicleCardJson({
   num expenses = 0,
   num salary = 0,
   num? profit,
+  num creditHireValueTotal = 0,
 }) =>
     {
       'id': id,
@@ -1555,6 +1583,7 @@ Map<String, dynamic> dashboardVehicleCardJson({
       'expenses_total': expenses,
       'salary_total': salary,
       'profit_total': profit ?? (our - expenses - salary),
+      'credit_hire_value_total': creditHireValueTotal,
     };
 
 /// An expense in the API's shape.

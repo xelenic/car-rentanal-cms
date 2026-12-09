@@ -19,6 +19,7 @@ class DriverSummary {
     required this.commissionTotal,
     required this.expensesTotal,
     required this.salaryPayable,
+    required this.creditHireValueTotal,
     this.payrollStatus,
   });
 
@@ -32,6 +33,10 @@ class DriverSummary {
   final double commissionTotal;
   final double expensesTotal;
   final double salaryPayable;
+
+  /// Full value of this driver's hires paid on credit — cash still owed to
+  /// the company, not yet collected.
+  final double creditHireValueTotal;
 
   /// null (not yet finalized), 'finalized', or 'paid'.
   final String? payrollStatus;
@@ -49,6 +54,7 @@ class DriverSummary {
       commissionTotal: _number(summary['commission_total']),
       expensesTotal: _number(summary['expenses_total']),
       salaryPayable: _number(summary['salary_payable']),
+      creditHireValueTotal: _number(summary['credit_hire_value_total']),
       payrollStatus: json['payroll_status'] as String?,
     );
   }

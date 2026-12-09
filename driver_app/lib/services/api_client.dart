@@ -537,12 +537,14 @@ class ApiClient {
   }
 
   /// Edits an expense the driver logged themselves (hire-tied or
-  /// standalone) — the receipt photo, if any, is left as it was.
+  /// standalone) — the receipt photo, if any, is left as it was. [date] only
+  /// moves the calendar day; the server keeps the time it was logged at.
   Future<HireExpense> updateExpense(
     int expenseId, {
     required String category,
     required double amount,
     String? reason,
+    DateTime? date,
   }) async {
     final response = await http.put(
       Uri.parse('$baseUrl/driver/expenses/$expenseId'),
@@ -551,6 +553,9 @@ class ApiClient {
         'category': category,
         'amount': amount,
         if (reason != null && reason.isNotEmpty) 'reason': reason,
+        if (date != null)
+          'date':
+              '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
       }),
     );
 

@@ -692,6 +692,21 @@ class _HiresSummaryCard extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: _HiresStatTile(
+                label: 'Credit Hires',
+                value: formatRsShort(summary.creditHireValueTotal),
+                icon: Icons.credit_card_outlined,
+                color: const Color(0xFF6E5ADB),
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Expanded(child: SizedBox()),
+          ],
+        ),
       ],
     );
   }

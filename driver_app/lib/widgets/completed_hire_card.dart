@@ -16,8 +16,13 @@ class CompletedHireCard extends StatefulWidget {
 
   /// Only tests replace these (the defaults ask the server).
   final Future<List<HireExpense>> Function(int hireId)? fetchExpenses;
-  final Future<HireExpense> Function(int expenseId, {required String category, required double amount, String? reason})?
-      updateExpense;
+  final Future<HireExpense> Function(
+    int expenseId, {
+    required String category,
+    required double amount,
+    String? reason,
+    DateTime? date,
+  })? updateExpense;
   final Future<void> Function(int expenseId)? deleteExpense;
 
   const CompletedHireCard({
@@ -47,8 +52,13 @@ class _CompletedHireCardState extends State<CompletedHireCard> {
   Future<List<HireExpense>> Function(int hireId) get _fetchExpenses =>
       widget.fetchExpenses ?? ApiClient.instance.fetchExpenses;
 
-  Future<HireExpense> Function(int expenseId, {required String category, required double amount, String? reason})
-      get _updateExpense => widget.updateExpense ?? ApiClient.instance.updateExpense;
+  Future<HireExpense> Function(
+    int expenseId, {
+    required String category,
+    required double amount,
+    String? reason,
+    DateTime? date,
+  }) get _updateExpense => widget.updateExpense ?? ApiClient.instance.updateExpense;
 
   Future<void> Function(int expenseId) get _deleteExpense => widget.deleteExpense ?? ApiClient.instance.deleteExpense;
 
@@ -91,7 +101,13 @@ class _CompletedHireCardState extends State<CompletedHireCard> {
     });
 
     try {
-      final updated = await _updateExpense(expense.id, category: result.category, amount: result.amount, reason: result.reason);
+      final updated = await _updateExpense(
+        expense.id,
+        category: result.category,
+        amount: result.amount,
+        reason: result.reason,
+        date: result.date,
+      );
       if (!mounted) return;
       setState(() {
         final index = _expenses.indexWhere((e) => e.id == expense.id);
@@ -500,8 +516,9 @@ class _ExpenseEdit {
   final String category;
   final double amount;
   final String? reason;
+  final DateTime? date;
 
-  const _ExpenseEdit({required this.category, required this.amount, this.reason});
+  const _ExpenseEdit({required this.category, required this.amount, this.reason, this.date});
 }
 
 class _EditExpenseDialog extends StatefulWidget {
@@ -517,6 +534,7 @@ class _EditExpenseDialogState extends State<_EditExpenseDialog> {
   late final _amountController = TextEditingController(text: widget.expense.amount.toStringAsFixed(2));
   late final _reasonController = TextEditingController(text: widget.expense.reason ?? '');
   late String _category = widget.expense.category;
+  late DateTime _date = widget.expense.createdAt?.toLocal() ?? DateTime.now();
   String? _error;
 
   @override
@@ -524,6 +542,16 @@ class _EditExpenseDialogState extends State<_EditExpenseDialog> {
     _amountController.dispose();
     _reasonController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) setState(() => _date = picked);
   }
 
   void _save() {
@@ -534,7 +562,9 @@ class _EditExpenseDialogState extends State<_EditExpenseDialog> {
     }
 
     final reason = _reasonController.text.trim();
-    Navigator.of(context).pop(_ExpenseEdit(category: _category, amount: amount, reason: reason.isEmpty ? null : reason));
+    Navigator.of(context).pop(
+      _ExpenseEdit(category: _category, amount: amount, reason: reason.isEmpty ? null : reason, date: _date),
+    );
   }
 
   @override
@@ -564,6 +594,14 @@ class _EditExpenseDialogState extends State<_EditExpenseDialog> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: TextStyle(color: AppColors.textPrimary),
               decoration: const InputDecoration(labelText: 'Amount', prefixText: 'Rs. '),
+            ),
+            const SizedBox(height: 14),
+            InkWell(
+              onTap: _pickDate,
+              child: InputDecorator(
+                decoration: const InputDecoration(labelText: 'Date'),
+                child: Text(DateFormat('MMM d, y').format(_date), style: TextStyle(color: AppColors.textPrimary)),
+              ),
             ),
             const SizedBox(height: 14),
             TextField(

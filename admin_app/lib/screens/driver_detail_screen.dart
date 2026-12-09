@@ -411,6 +411,12 @@ class _DriverOverviewTabState extends State<_DriverOverviewTab> with AutomaticKe
                 icon: Icons.account_balance_wallet_outlined,
                 color: AppColors.danger,
               ),
+              _DriverStatTile(
+                label: 'Credit Hires',
+                value: formatRsShort(summary.creditHireValueTotal),
+                icon: Icons.credit_card_outlined,
+                color: const Color(0xFF6E5ADB),
+              ),
             ],
           ),
         ],

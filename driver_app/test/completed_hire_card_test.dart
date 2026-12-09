@@ -31,8 +31,13 @@ Future<void> _show(
   WidgetTester tester,
   Hire hire, {
   Future<List<HireExpense>> Function(int hireId)? fetchExpenses,
-  Future<HireExpense> Function(int expenseId, {required String category, required double amount, String? reason})?
-      updateExpense,
+  Future<HireExpense> Function(
+    int expenseId, {
+    required String category,
+    required double amount,
+    String? reason,
+    DateTime? date,
+  })? updateExpense,
   Future<void> Function(int expenseId)? deleteExpense,
 }) async {
   await tester.pumpWidget(MaterialApp(
@@ -166,7 +171,7 @@ void main() {
         // A second, untouched expense keeps the panel's running total from
         // ever numerically landing on the same figure as the edited row.
         fetchExpenses: (_) async => [_expense(category: 'fuel', amount: 300), _expense(id: 2, category: 'room', amount: 100)],
-        updateExpense: (id, {required category, required amount, reason}) async {
+        updateExpense: (id, {required category, required amount, reason, date}) async {
           editedId = id;
           editedCategory = category;
           editedAmount = amount;
@@ -195,6 +200,46 @@ void main() {
       expect(find.text('Topped up for the return trip'), findsOneWidget);
     });
 
+    testWidgets('the date is pre-filled from the expense, and can be changed via the picker', (tester) async {
+      final hire = _hire();
+      final expense = HireExpense(
+        id: 1,
+        category: 'fuel',
+        categoryLabel: 'Fuel',
+        amount: 500,
+        createdAt: DateTime.utc(2026, 11, 10, 12),
+      );
+      DateTime? editedDate;
+
+      await _show(
+        tester,
+        hire,
+        fetchExpenses: (_) async => [expense],
+        updateExpense: (id, {required category, required amount, reason, date}) async {
+          editedDate = date;
+          return expense;
+        },
+      );
+      await _expand(tester, hire.id);
+
+      await tester.tap(find.byKey(const ValueKey('completed-hire-expense-edit-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Nov 10, 2026'), findsOneWidget);
+
+      await tester.tap(find.text('Nov 10, 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('15').first);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(editedDate, isNotNull);
+      expect(editedDate!.year, 2026);
+      expect(editedDate!.month, 11);
+      expect(editedDate!.day, 15);
+    });
+
     testWidgets('Cancel leaves the expense unchanged', (tester) async {
       final hire = _hire();
       var called = false;
@@ -202,7 +247,7 @@ void main() {
         tester,
         hire,
         fetchExpenses: (_) async => [_expense(amount: 300), _expense(id: 2, category: 'room', amount: 50)],
-        updateExpense: (id, {required category, required amount, reason}) async {
+        updateExpense: (id, {required category, required amount, reason, date}) async {
           called = true;
           return _expense();
         },
@@ -225,7 +270,7 @@ void main() {
         tester,
         hire,
         fetchExpenses: (_) async => [_expense()],
-        updateExpense: (id, {required category, required amount, reason}) async {
+        updateExpense: (id, {required category, required amount, reason, date}) async {
           called = true;
           return _expense();
         },
@@ -248,7 +293,7 @@ void main() {
         tester,
         hire,
         fetchExpenses: (_) async => [_expense(), _expense(id: 2, category: 'room', amount: 50)],
-        updateExpense: (id, {required category, required amount, reason}) async {
+        updateExpense: (id, {required category, required amount, reason, date}) async {
           throw Exception('No connection');
         },
       );

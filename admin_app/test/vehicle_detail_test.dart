@@ -25,6 +25,7 @@ FakeServer _vanWithHires({
     completed: 2,
     cancelled: 1,
     running: 1,
+    credit: 150000,
   );
 
   return FakeServer(
@@ -114,6 +115,8 @@ void main() {
     expect(find.descendant(of: header, matching: find.text('Rs. 500,000')), findsOneWidget);
     expect(find.descendant(of: header, matching: find.text('Rs. 400,000')), findsOneWidget);
     expect(find.descendant(of: header, matching: find.text('Rs. 100,000')), findsOneWidget);
+    expect(find.descendant(of: header, matching: find.text('Credit hires')), findsOneWidget);
+    expect(find.descendant(of: header, matching: find.text('Rs. 150,000')), findsOneWidget);
     expect(find.text('ZZZ Test Van'), findsOneWidget); // title
   });
 

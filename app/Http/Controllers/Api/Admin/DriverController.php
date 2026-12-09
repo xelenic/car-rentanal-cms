@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\DriverResource;
+use App\Http\Resources\DriverDepositTransferResource;
 use App\Http\Resources\DriverExpenseResource;
 use App\Models\Driver;
 use App\Models\DriverArrearsLoan;
@@ -125,6 +126,7 @@ class DriverController extends Controller
                 'commission_total' => round($hireFullValueTotal - $ourHireValueTotal, 2),
                 'expenses_total' => round($expensesTotal, 2),
                 'salary_payable' => round((float) ($payroll->final_amount ?? $salary['net_salary_payable']), 2),
+                'credit_hire_value_total' => round((float) ($salary['hire_full_value_by_payment_type']['credit'] ?? 0), 2),
             ],
             'payroll_status' => $payroll?->status,
         ]);
@@ -185,6 +187,16 @@ class DriverController extends Controller
             ->where('month', $month)
             ->sum('amount'), 2);
 
+        // Every individual bank-slip transfer behind that total — the
+        // Deposit tab's own history list, most recent first (mirrors the web
+        // panel's Admin\DriverController::show()).
+        $depositTransfers = DriverDepositTransfer::query()
+            ->where('driver_id', $driver->id)
+            ->where('year', $year)
+            ->where('month', $month)
+            ->latest()
+            ->get();
+
         $arrearsLoans = DriverArrearsLoan::query()
             ->where('driver_id', $driver->id)
             ->where('source_year', $year)
@@ -215,6 +227,7 @@ class DriverController extends Controller
                 'final_net_payable' => $finalNetPayable,
                 'unresolved_deficit' => $unresolvedDeficit,
             ],
+            'deposit_transfers' => DriverDepositTransferResource::collection($depositTransfers),
             'arrears_loans' => $arrearsLoans->map(fn (DriverArrearsLoan $loan) => [
                 'id' => $loan->id,
                 'amount' => round((float) $loan->amount, 2),

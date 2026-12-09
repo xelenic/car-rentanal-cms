@@ -89,6 +89,40 @@ describe('editing an expense', function () {
         $response->assertJsonPath('data.reason', 'Toll receipt was for the wrong category');
     });
 
+    test('the date can be changed, keeping the time of day it was logged at', function () {
+        $driver = expenseDriver();
+        $expense = HireExpense::create([
+            'hire_id' => null, 'driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 100,
+        ]);
+        $expense->created_at = '2026-11-10 14:35:00';
+        $expense->save();
+
+        $response = $this->putJson("/api/driver/expenses/{$expense->id}", [
+            'category' => 'fuel',
+            'amount' => 100,
+            'date' => '2026-11-08',
+        ])->assertOk();
+
+        $response->assertJsonPath('data.created_at', '2026-11-08T14:35:00+00:00');
+        expect($expense->fresh()->created_at->format('Y-m-d H:i:s'))->toBe('2026-11-08 14:35:00');
+    });
+
+    test('leaving the date out keeps the original date', function () {
+        $driver = expenseDriver();
+        $expense = HireExpense::create([
+            'hire_id' => null, 'driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 100,
+        ]);
+        $expense->created_at = '2026-11-10 14:35:00';
+        $expense->save();
+
+        $this->putJson("/api/driver/expenses/{$expense->id}", [
+            'category' => 'fuel',
+            'amount' => 120,
+        ])->assertOk();
+
+        expect($expense->fresh()->created_at->format('Y-m-d H:i:s'))->toBe('2026-11-10 14:35:00');
+    });
+
     test('a driver cannot edit another driver\'s expense', function () {
         $owner = expenseDriver();
         $hire = expenseHire($owner);

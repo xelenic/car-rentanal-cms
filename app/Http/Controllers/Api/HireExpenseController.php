@@ -117,7 +117,7 @@ class HireExpenseController extends Controller
     }
 
     /**
-     * Lets a driver fix a category/amount/reason mistake on their own
+     * Lets a driver fix a category/amount/reason/date mistake on their own
      * expense entry (hire-tied or standalone) — the receipt itself isn't
      * replaceable here, mirroring the admin panel's own edit.
      */
@@ -129,13 +129,24 @@ class HireExpenseController extends Controller
             'category' => ['required', 'string', Rule::in(array_keys(HireExpense::CATEGORIES))],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'reason' => ['nullable', 'string', 'max:255'],
+            'date' => ['nullable', 'date'],
         ]);
 
-        $hireExpense->update([
+        $hireExpense->fill([
             'category' => $data['category'],
             'amount' => $data['amount'],
             'reason' => $data['reason'] ?? null,
         ]);
+
+        if (! empty($data['date'])) {
+            // Only the calendar day is editable — the time of day it was
+            // actually logged at is kept, rather than reset to midnight.
+            $existing = $hireExpense->created_at ?? now();
+            $hireExpense->created_at = \Carbon\Carbon::parse($data['date'])
+                ->setTime($existing->hour, $existing->minute, $existing->second);
+        }
+
+        $hireExpense->save();
 
         return response()->json(['data' => new DriverExpenseResource($hireExpense->fresh('hire'))]);
     }

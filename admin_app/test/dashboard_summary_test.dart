@@ -15,6 +15,7 @@ void main() {
           'expenses_total': 500,
           'salary_total': 1300,
           'profit_total': 5200,
+          'credit_hire_value_total': 4000,
         },
         'deltas': {
           'hire_full_value_total': 20.0,
@@ -32,6 +33,7 @@ void main() {
       expect(summary.expensesTotal, 500);
       expect(summary.salaryTotal, 1300);
       expect(summary.profitTotal, 5200);
+      expect(summary.creditHireValueTotal, 4000);
       expect(summary.deltas['hire_full_value_total'], 20.0);
       expect(summary.deltas['our_hire_value_total'], isNull);
       expect(summary.vehicleCards, isEmpty);
@@ -55,6 +57,7 @@ void main() {
             'expenses_total': 500,
             'salary_total': 1300,
             'profit_total': 5200,
+            'credit_hire_value_total': 4000,
           },
         ],
       });
@@ -65,6 +68,7 @@ void main() {
       expect(card.condition, 'Good');
       expect(card.hireFullValueTotal, 10000);
       expect(card.profitTotal, 5200);
+      expect(card.creditHireValueTotal, 4000);
     });
 
     test('a number that arrives as text still reads correctly', () {

@@ -78,6 +78,36 @@ void main() {
     expect(find.text('Rs. 600.00'), findsOneWidget);
   });
 
+  testWidgets('lists the deposit history, most recent first', (tester) async {
+    final server = _server(
+      driverDeposit: defaultDriverDepositJson(
+        depositAmount: 1000,
+        transferredTotal: 650,
+        balance: 350,
+        depositTransfers: [
+          driverDepositTransferJson(id: 2, amount: 250, createdAt: '2026-09-20T09:00:00+00:00'),
+          driverDepositTransferJson(id: 1, amount: 400, createdAt: '2026-09-05T09:00:00+00:00', slipUrl: null),
+        ],
+      ),
+    );
+    await _openDeposit(tester, server);
+
+    expect(find.text('Deposit History (2)'), findsOneWidget);
+    expect(find.text('Rs. 250.00'), findsOneWidget);
+    expect(find.text('Rs. 400.00'), findsOneWidget);
+    expect(find.text('Sep 20, 2026 · 9:00 AM'), findsOneWidget);
+    expect(find.text('Sep 5, 2026 · 9:00 AM'), findsOneWidget);
+  });
+
+  testWidgets('shows no history section for a month with no transfers', (tester) async {
+    final server = _server(
+      driverDeposit: defaultDriverDepositJson(depositAmount: 1000, balance: 1000),
+    );
+    await _openDeposit(tester, server);
+
+    expect(find.text('Deposit History'), findsNothing);
+  });
+
   testWidgets('lists arrears loans and opens the deduction schedule on tap', (tester) async {
     final server = _server(
       driverDeposit: defaultDriverDepositJson(

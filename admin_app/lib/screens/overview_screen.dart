@@ -152,7 +152,7 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// The six summary cards, in the same order as the web panel's Dashboard.
+/// The seven summary cards, in the same order as the web panel's Dashboard.
 class _SummaryGrid extends StatelessWidget {
   final DashboardSummary summary;
 
@@ -202,6 +202,13 @@ class _SummaryGrid extends StatelessWidget {
         value: summary.profitTotal,
         delta: summary.deltas['profit_total'],
         color: const Color(0xFFC2477A),
+      ),
+      _StatCardData(
+        icon: Icons.credit_card_outlined,
+        label: 'Credit Hires',
+        value: summary.creditHireValueTotal,
+        delta: summary.deltas['credit_hire_value_total'],
+        color: const Color(0xFF6E5ADB),
       ),
     ];
 
@@ -310,7 +317,7 @@ class _DeltaLabel extends StatelessWidget {
   }
 }
 
-/// One vehicle's six-figure breakdown — a compact 2-column grid under its
+/// One vehicle's seven-figure breakdown — a compact 3-column grid under its
 /// name and condition, mirroring the web dashboard's own Vehicle Cards.
 class _VehicleCardTile extends StatelessWidget {
   final DashboardVehicleCard card;
@@ -326,6 +333,7 @@ class _VehicleCardTile extends StatelessWidget {
       ('Expenses', card.expensesTotal, Icons.account_balance_wallet_outlined),
       ('Salary', card.salaryTotal, Icons.payments_outlined),
       ('Profit', card.profitTotal, Icons.trending_up_rounded),
+      ('Credit Hires', card.creditHireValueTotal, Icons.credit_card_outlined),
     ];
 
     return Container(

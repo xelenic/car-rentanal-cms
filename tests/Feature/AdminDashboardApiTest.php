@@ -71,6 +71,17 @@ it('defaults to the current month and returns the six summary figures', function
     ]);
 });
 
+it('includes the credit hire total, for hires paid on credit this month', function () {
+    apiDashboardAdmin();
+    apiDashboardHire(['payment_type' => 'credit', 'hire_full_value' => 10000, 'our_hire_value' => 7000]);
+    apiDashboardHire(['payment_type' => 'cash', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+
+    $response = $this->getJson('/api/admin/dashboard');
+
+    $response->assertOk();
+    $response->assertJson(['summary' => ['credit_hire_value_total' => 10000]]);
+});
+
 it('accepts an explicit year and month', function () {
     apiDashboardAdmin();
     apiDashboardHire(['hire_full_value' => 20000, 'our_hire_value' => 15000, 'start_time' => '2026-07-10 09:00:00']);
@@ -119,6 +130,18 @@ it('returns one vehicle card per vehicle, scoped to only that vehicle\'s hires',
     $axioCard = $cards->firstWhere('id', $axio->id);
     expect($axioCard['hire_full_value_total'])->toEqual(4000);
     expect($axioCard['our_hire_value_total'])->toEqual(3000);
+});
+
+it('includes each vehicle card\'s own credit hire total', function () {
+    apiDashboardAdmin();
+    $prius = apiDashboardVehicle(['model' => 'ZZZ Prius']);
+    apiDashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 10000, 'our_hire_value' => 7000]);
+    apiDashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'cash', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+
+    $response = $this->getJson('/api/admin/dashboard');
+
+    $card = collect($response->json('vehicle_cards'))->firstWhere('id', $prius->id);
+    expect($card['credit_hire_value_total'])->toEqual(10000);
 });
 
 it('shows a vehicle card with all-zero figures when it has no hires this month', function () {

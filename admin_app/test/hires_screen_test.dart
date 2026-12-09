@@ -63,6 +63,7 @@ void main() {
             'expenses_total': 500,
             'salary_total': 1300,
             'profit_total': 5200,
+            'credit_hire_value_total': 4000,
           },
       ),
     );
@@ -81,6 +82,8 @@ void main() {
     expect(find.text('Total Full Value'), findsOneWidget);
     expect(find.text('Total Expenses'), findsOneWidget);
     expect(find.text('Total Driver Salary'), findsOneWidget);
+    expect(find.text('Credit Hires'), findsOneWidget);
+    expect(find.text('Rs. 4,000'), findsOneWidget);
   });
 
   testWidgets('the Overview tab shows a retry option when the dashboard fails to load', (tester) async {

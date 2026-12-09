@@ -225,6 +225,18 @@ class _DriverDepositTabState extends State<DriverDepositTab> with AutomaticKeepA
               ),
             ),
           ),
+          if (deposit.depositTransfers.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Deposit History (${deposit.depositTransfers.length})',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+            ),
+            const SizedBox(height: 8),
+            for (final transfer in deposit.depositTransfers) ...[
+              _DepositTransferRow(transfer: transfer),
+              const SizedBox(height: 6),
+            ],
+          ],
           if (deposit.arrearsLoans.isNotEmpty) ...[
             const SizedBox(height: 12),
             const Text('Arrears Loans', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
@@ -311,6 +323,58 @@ class _LineRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One bank-slip transfer on the Deposit History list — date, amount and a
+/// thumbnail of the uploaded slip, if one was attached.
+class _DepositTransferRow extends StatelessWidget {
+  const _DepositTransferRow({required this.transfer});
+
+  final DriverDepositTransfer transfer;
+
+  static final _dateFormat = DateFormat('MMM d, y · h:mm a');
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Icon(Icons.receipt_long_outlined, size: 16, color: AppColors.textMuted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    formatRsExact(transfer.amount),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                  ),
+                  if (transfer.createdAt != null)
+                    Text(
+                      _dateFormat.format(transfer.createdAt!),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                    ),
+                ],
+              ),
+            ),
+            if (transfer.slipUrl != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  transfer.slipUrl!,
+                  height: 44,
+                  width: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

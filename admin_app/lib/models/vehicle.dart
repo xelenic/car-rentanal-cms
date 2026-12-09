@@ -62,6 +62,7 @@ class VehicleStats {
     this.monthHireCount = 0,
     this.monthHireFullValueTotal = 0,
     this.monthCommissionTotal = 0,
+    this.creditHireValueTotal = 0,
     this.counts = const HireCounts(),
   });
 
@@ -72,6 +73,10 @@ class VehicleStats {
   final int monthHireCount;
   final double monthHireFullValueTotal;
   final double monthCommissionTotal;
+
+  /// Full value of this vehicle's hires paid on credit — cash still owed to
+  /// the company, not yet collected.
+  final double creditHireValueTotal;
   final HireCounts counts;
 
   factory VehicleStats.fromJson(Map<String, dynamic>? json) {
@@ -85,6 +90,7 @@ class VehicleStats {
       monthHireCount: _int(month['hire_count']),
       monthHireFullValueTotal: _number(month['hire_full_value_total']),
       monthCommissionTotal: _number(month['commission_total']),
+      creditHireValueTotal: _number(json['credit_hire_value_total']),
       counts: HireCounts.fromJson(json['counts'] as Map<String, dynamic>?),
     );
   }

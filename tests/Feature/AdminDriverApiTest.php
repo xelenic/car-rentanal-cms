@@ -263,6 +263,33 @@ describe('the summary (Overview tab)', function () {
             ->assertJsonPath('summary.commission_total', 2500);
     });
 
+    it('totals this driver\'s credit hires for the given month, not another driver\'s or another month\'s', function () {
+        signedInForDrivers();
+        $driver = testDriver('ZZZ Nimal');
+        $someoneElse = testDriver('ZZZ Kamal', ['email' => 'zzz.kamal@example.test']);
+
+        Hire::create([
+            'tour_type' => 'drop_pickup', 'hire_full_value' => 4000, 'our_hire_value' => 3000,
+            'payment_type' => 'credit', 'start_time' => '2026-09-10 10:00:00', 'driver_id' => $driver->id,
+        ]);
+        Hire::create([
+            'tour_type' => 'drop_pickup', 'hire_full_value' => 9999, 'our_hire_value' => 9999,
+            'payment_type' => 'cash', 'start_time' => '2026-09-12 10:00:00', 'driver_id' => $driver->id,
+        ]);
+        Hire::create([
+            'tour_type' => 'drop_pickup', 'hire_full_value' => 6666, 'our_hire_value' => 6666,
+            'payment_type' => 'credit', 'start_time' => '2026-08-10 10:00:00', 'driver_id' => $driver->id,
+        ]);
+        Hire::create([
+            'tour_type' => 'drop_pickup', 'hire_full_value' => 7777, 'our_hire_value' => 7777,
+            'payment_type' => 'credit', 'start_time' => '2026-09-10 10:00:00', 'driver_id' => $someoneElse->id,
+        ]);
+
+        $response = $this->getJson("/api/admin/drivers/{$driver->id}/summary?year=2026&month=9")->assertOk();
+
+        $response->assertJsonPath('summary.credit_hire_value_total', 4000);
+    });
+
     it('defaults to the current month when none is given', function () {
         signedInForDrivers();
         $driver = testDriver();
@@ -526,6 +553,49 @@ describe('the deposit (Deposit tab)', function () {
 
         $response->assertJsonPath('deposit.transferred_total', 400)
             ->assertJsonPath('deposit.balance', 600);
+    });
+
+    it('lists the individual deposit transfers behind the total, most recent first', function () {
+        signedInForDrivers();
+        $driver = testDriver();
+        $older = DriverDepositTransfer::create([
+            'driver_id' => $driver->id, 'year' => 2026, 'month' => 9, 'amount' => 150, 'slip_path' => 'deposit-slips/zzz-older.jpg',
+        ]);
+        $older->forceFill(['created_at' => '2026-09-05 09:00:00'])->save();
+        $newer = DriverDepositTransfer::create([
+            'driver_id' => $driver->id, 'year' => 2026, 'month' => 9, 'amount' => 250, 'slip_path' => 'deposit-slips/zzz-newer.jpg',
+        ]);
+        $newer->forceFill(['created_at' => '2026-09-20 09:00:00'])->save();
+
+        $response = $this->getJson("/api/admin/drivers/{$driver->id}/deposit?year=2026&month=9")->assertOk();
+
+        $response->assertJsonCount(2, 'deposit_transfers')
+            ->assertJsonPath('deposit_transfers.0.id', $newer->id)
+            ->assertJsonPath('deposit_transfers.0.amount', 250)
+            ->assertJsonPath('deposit_transfers.1.id', $older->id)
+            ->assertJsonPath('deposit_transfers.1.amount', 150);
+        expect($response->json('deposit_transfers.0.slip_url'))->not->toBeNull();
+    });
+
+    it('shows an empty deposit transfer history for a month with none', function () {
+        signedInForDrivers();
+        $driver = testDriver();
+
+        $response = $this->getJson("/api/admin/drivers/{$driver->id}/deposit?year=2026&month=9")->assertOk();
+
+        $response->assertJsonPath('deposit_transfers', []);
+    });
+
+    it('leaves another month\'s deposit transfers out of this one\'s history', function () {
+        signedInForDrivers();
+        $driver = testDriver();
+        DriverDepositTransfer::create([
+            'driver_id' => $driver->id, 'year' => 2026, 'month' => 8, 'amount' => 999, 'slip_path' => 'deposit-slips/zzz-aug.jpg',
+        ]);
+
+        $response = $this->getJson("/api/admin/drivers/{$driver->id}/deposit?year=2026&month=9")->assertOk();
+
+        $response->assertJsonPath('deposit_transfers', []);
     });
 
     it('lists this period\'s arrears loans with their monthly deduction schedule', function () {

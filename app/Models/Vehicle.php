@@ -76,7 +76,11 @@ class Vehicle extends Model
             ->withSum(['hires as full_value_total' => $counted], 'hire_full_value')
             ->withSum(['hires as our_value_total' => $counted], 'our_hire_value')
             ->withSum(['hires as month_full_value_total' => $thisMonth], 'hire_full_value')
-            ->withSum(['hires as month_our_value_total' => $thisMonth], 'our_hire_value');
+            ->withSum(['hires as month_our_value_total' => $thisMonth], 'our_hire_value')
+            ->withSum(
+                ['hires as credit_value_total' => fn (Builder $hires) => $counted($hires)->where('payment_type', 'credit')],
+                'hire_full_value',
+            );
     }
 
     public function hires(): HasMany

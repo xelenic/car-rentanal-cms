@@ -24,8 +24,13 @@ class CompletedHiresScreen extends StatefulWidget {
   final Future<HirePage> Function({int? year, int? month, String? status, int page, int? perPage})? fetchHires;
   final Future<AvailablePeriods> Function({String? status})? fetchPeriods;
   final Future<List<HireExpense>> Function(int hireId)? fetchExpenses;
-  final Future<HireExpense> Function(int expenseId, {required String category, required double amount, String? reason})?
-      updateExpense;
+  final Future<HireExpense> Function(
+    int expenseId, {
+    required String category,
+    required double amount,
+    String? reason,
+    DateTime? date,
+  })? updateExpense;
   final Future<void> Function(int expenseId)? deleteExpense;
 
   const CompletedHiresScreen({

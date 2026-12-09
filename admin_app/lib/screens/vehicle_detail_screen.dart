@@ -318,6 +318,17 @@ class _VehicleHeader extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _stat('Credit hires', formatRsShort(stats.creditHireValueTotal))),
+                const SizedBox(width: 8),
+                const Expanded(child: SizedBox()),
+              ],
+            ),
+          ),
           if (showThisMonth) ...[
             const SizedBox(height: 8),
             Text(

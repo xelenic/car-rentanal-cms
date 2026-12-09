@@ -149,6 +149,19 @@ describe('the fleet list', function () {
             ->and($stats['counts']['all'])->toBe(3);
     });
 
+    it('totals only the credit-paid hires separately, leaving cash ones out', function () {
+        signedInAdmin();
+        $vehicle = fleetVehicle();
+
+        vehicleHire($vehicle, ['hire_full_value' => 1000, 'our_hire_value' => 800, 'payment_type' => 'credit', 'start_time' => '2026-09-05 09:00:00']);
+        vehicleHire($vehicle, ['hire_full_value' => 500, 'our_hire_value' => 400, 'payment_type' => 'cash', 'start_time' => '2026-09-20 09:00:00']);
+        vehicleHire($vehicle, ['hire_full_value' => 7000, 'our_hire_value' => 1000, 'payment_type' => 'credit', 'start_time' => '2026-09-06 09:00:00', 'status' => 'cancelled']);
+
+        $stats = vehicleStats($this->getJson('/api/admin/vehicles')->json('data.0'));
+
+        expect($stats['credit_hire_value_total'])->toEqual(1000);
+    });
+
     it('reports this month separately from all time', function () {
         signedInAdmin();
         $vehicle = fleetVehicle();

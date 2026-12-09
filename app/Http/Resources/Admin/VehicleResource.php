@@ -39,6 +39,9 @@ class VehicleResource extends JsonResource
             'hire_full_value_total' => round($full, 2),
             'our_hire_value_total' => round($our, 2),
             'commission_total' => round($full - $our, 2),
+            // Full value of this vehicle's hires paid on credit — cash still
+            // owed to the company, not yet collected.
+            'credit_hire_value_total' => round((float) $this->credit_value_total, 2),
             'month' => [
                 'hire_count' => (int) $this->month_count,
                 'hire_full_value_total' => round($monthFull, 2),

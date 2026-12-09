@@ -16,7 +16,7 @@ Future<void> _show(WidgetTester tester, FakeServer server) async {
 }
 
 void main() {
-  testWidgets('shows the six summary cards in order, for the current month by default', (tester) async {
+  testWidgets('shows the seven summary cards in order, for the current month by default', (tester) async {
     final server = FakeServer(
       dashboard: defaultDashboardJson(year: 2026, month: 9)
         ..['summary'] = {
@@ -26,16 +26,26 @@ void main() {
           'expenses_total': 500,
           'salary_total': 1300,
           'profit_total': 5200,
+          'credit_hire_value_total': 4000,
         },
     );
     await _show(tester, server);
 
-    final labels = ['Total Hire Value', 'Our Hire Value', 'Total Commission', 'Total Expenses', 'All Drivers Salary', 'Total Profit'];
+    final labels = [
+      'Total Hire Value',
+      'Our Hire Value',
+      'Total Commission',
+      'Total Expenses',
+      'All Drivers Salary',
+      'Total Profit',
+      'Credit Hires',
+    ];
     for (final label in labels) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(find.text('Rs. 10000.00'), findsOneWidget);
     expect(find.text('Rs. 5200.00'), findsOneWidget);
+    expect(find.text('Rs. 4000.00'), findsOneWidget);
 
     // Defaults to today's year/month — both sent on the very first request,
     // without the test having to know what "today" actually is.
@@ -71,6 +81,17 @@ void main() {
     expect(find.text('Vehicle Cards'), findsOneWidget);
     expect(find.text('ZZZ Prius'), findsOneWidget);
     expect(find.text('ZZZ Axio'), findsOneWidget);
+  });
+
+  testWidgets('shows each vehicle card\'s own credit hire total', (tester) async {
+    final server = FakeServer(
+      dashboard: defaultDashboardJson(vehicleCards: [
+        dashboardVehicleCardJson(id: 1, model: 'ZZZ Prius', full: 10000, our: 7000, creditHireValueTotal: 4000),
+      ]),
+    );
+    await _show(tester, server);
+
+    expect(find.text('Rs. 4000.00'), findsOneWidget);
   });
 
   testWidgets('shows nothing extra when there are no vehicles', (tester) async {
