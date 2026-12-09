@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Driver;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenanceRecord;
 use App\Support\MonthlyPeriods;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class VehicleMaintenanceController extends Controller implements HasMiddleware
@@ -19,6 +21,7 @@ class VehicleMaintenanceController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:vehicles.view', only: ['index']),
+            new Middleware('permission:vehicles.create', only: ['store']),
             new Middleware('permission:vehicles.delete', only: ['destroy']),
         ];
     }
@@ -57,6 +60,7 @@ class VehicleMaintenanceController extends Controller implements HasMiddleware
         return view('admin.repairs.index', [
             'records' => $records,
             'vehicles' => Vehicle::query()->orderBy('model')->get(['id', 'model']),
+            'drivers' => Driver::query()->orderBy('name')->get(['id', 'name']),
             'types' => VehicleMaintenanceRecord::TYPES,
             'selectedVehicleId' => $vehicleId,
             'selectedType' => $type,
@@ -68,6 +72,35 @@ class VehicleMaintenanceController extends Controller implements HasMiddleware
             'recordCount' => (clone $totalsQuery)->count(),
             'totalCost' => round((float) (clone $totalsQuery)->sum('cost'), 2),
         ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'vehicle_id' => ['required', 'integer', 'exists:vehicles,id'],
+            'driver_id' => ['required', 'integer', 'exists:drivers,id'],
+            'type' => ['required', 'string', Rule::in(array_keys(VehicleMaintenanceRecord::TYPES))],
+            // Mileage matters for a Vehicle Service or Vehicle Repair entry.
+            'mileage' => ['required_if:type,service,repair', 'nullable', 'integer', 'min:0'],
+            'cost' => ['required', 'numeric', 'min:0.01'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'bill' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:8192'],
+        ]);
+
+        $billPath = $request->file('bill')->store('vehicle-maintenance/'.$data['driver_id'], 'public');
+
+        VehicleMaintenanceRecord::create([
+            'vehicle_id' => $data['vehicle_id'],
+            'driver_id' => $data['driver_id'],
+            'type' => $data['type'],
+            'mileage' => in_array($data['type'], ['service', 'repair'], true) ? ($data['mileage'] ?? null) : null,
+            'cost' => $data['cost'],
+            'description' => $data['description'] ?? null,
+            'bill_path' => $billPath,
+        ]);
+
+        return redirect()->route('admin.repairs.index')
+            ->with('status', 'Repair record was added.');
     }
 
     public function destroy(VehicleMaintenanceRecord $vehicleMaintenanceRecord): RedirectResponse
