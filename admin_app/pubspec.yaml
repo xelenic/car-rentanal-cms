@@ -49,6 +49,13 @@ dev_dependencies:
   # graph via image_picker, listed explicitly since the test harness uses it directly.
   mime: ^2.1.0
 
+  # Used only by test/support/fake_image_picker.dart, to stand in for the
+  # real image picker plugin in widget tests — already in the resolved
+  # dependency graph via image_picker, listed explicitly since the test
+  # harness uses them directly.
+  image_picker_platform_interface: ^2.11.1
+  cross_file: ^0.3.4+2
+
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
   # activated in the `analysis_options.yaml` file located at the root of your

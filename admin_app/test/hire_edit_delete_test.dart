@@ -494,8 +494,11 @@ void main() {
     testWidgets('a deleted hire leaves the list and the counts', (tester) async {
       final server = _server();
       await openVehicle(tester, server);
-      expect(find.text('ZZZ Running Customer'), findsOneWidget);
       expect(find.descendant(of: find.byKey(const Key('tab-all')), matching: find.text('5')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('tab-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('ZZZ Running Customer'), findsOneWidget);
 
       await tester.tap(find.text('ZZZ Running Customer'));
       await tester.pumpAndSettle();
@@ -505,6 +508,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('ZZZ Running Customer'), findsNothing);
+
+      // Back from the "All" status page to the vehicle's own menu, where the counts show.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
       expect(find.descendant(of: find.byKey(const Key('tab-all')), matching: find.text('4')), findsOneWidget);
       expect(find.descendant(of: find.byKey(const Key('tab-today')), matching: find.text('1')), findsOneWidget);
     });
@@ -512,6 +520,9 @@ void main() {
     testWidgets('an edited hire shows its new details in the list', (tester) async {
       final server = _server();
       await openVehicle(tester, server);
+
+      await tester.tap(find.byKey(const Key('tab-all')));
+      await tester.pumpAndSettle();
       expect(find.text('ZZZ Old From → ZZZ Old To'), findsOneWidget);
 
       await tester.tap(find.text('ZZZ Old From → ZZZ Old To'));

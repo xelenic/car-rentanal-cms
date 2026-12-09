@@ -133,50 +133,59 @@ void main() {
     }
   });
 
-  testWidgets('opens on All with every assigned hire', (tester) async {
+  testWidgets('tapping All opens a page with every assigned hire', (tester) async {
     final server = _vanWithHires();
     await _show(tester, server);
 
+    await _openTab(tester, 'all');
+
     expect(_tabsAsked(server).first, 'all');
+    expect(find.text('All · ZZZ Test Van'), findsOneWidget); // the sub-page's app bar
     for (final name in ['ZZZ Today Customer', 'ZZZ Later Customer', 'ZZZ Done Customer', 'ZZZ Older Customer', 'ZZZ Off Customer']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
   });
 
-  testWidgets('each tab asks the server for its own hires and shows only those', (tester) async {
+  testWidgets('each status opens its own page asking the server for just those hires', (tester) async {
     final server = _vanWithHires();
     await _show(tester, server);
 
     await _openTab(tester, 'today');
     expect(find.text('ZZZ Today Customer'), findsOneWidget);
     expect(find.text('ZZZ Later Customer'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await _openTab(tester, 'scheduled');
     expect(find.text('ZZZ Later Customer'), findsOneWidget);
     expect(find.text('ZZZ Today Customer'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await _openTab(tester, 'completed');
     expect(find.text('ZZZ Done Customer'), findsOneWidget);
     expect(find.text('ZZZ Older Customer'), findsOneWidget);
     expect(find.text('ZZZ Later Customer'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await _openTab(tester, 'cancelled');
     expect(find.text('ZZZ Off Customer'), findsOneWidget);
     expect(find.text('ZZZ Done Customer'), findsNothing);
 
-    expect(_tabsAsked(server).toSet(), {'all', 'today', 'scheduled', 'completed', 'cancelled'});
+    expect(_tabsAsked(server).toSet(), {'today', 'scheduled', 'completed', 'cancelled'});
   });
 
-  testWidgets('a tab is loaded once and kept while you look at others', (tester) async {
+  testWidgets('reopening a status page asks the server again', (tester) async {
     final server = _vanWithHires();
     await _show(tester, server);
 
     await _openTab(tester, 'today');
-    await _openTab(tester, 'all');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await _openTab(tester, 'today');
 
-    expect(_tabsAsked(server).where((t) => t == 'today'), hasLength(1));
-    expect(_tabsAsked(server).where((t) => t == 'all'), hasLength(1));
+    expect(_tabsAsked(server).where((t) => t == 'today'), hasLength(2));
   });
 
   testWidgets('a cancelled hire shows why it was cancelled', (tester) async {
@@ -237,21 +246,23 @@ void main() {
 
     expect(pages(), ['1']);
 
+    // The sub-page gives the list the full screen (no header or tab bar
+    // above it, unlike before), so one drag can cross more than one page
+    // boundary — assert pagination completes rather than pinning exactly
+    // which drag crossed which boundary.
     await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
     await _quiet(tester, false);
-    expect(pages(), ['1', '2']);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
+    await _quiet(tester, false);
 
-    await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
-    await _quiet(tester, false);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
-    await _quiet(tester, false);
-    expect(pages(), ['1', '2', '3']);
+    expect(pages(), containsAllInOrder(['1', '2', '3']));
     expect(find.text('ZZZ Customer 8'), findsOneWidget);
   });
 
   testWidgets('a hire opens its details', (tester) async {
     final server = _vanWithHires();
     await _show(tester, server);
+    await _openTab(tester, 'all');
 
     await tester.tap(find.text('ZZZ Later Customer'));
     await tester.pumpAndSettle();
@@ -265,6 +276,7 @@ void main() {
     await _show(tester, server);
     final vehicleAsks = server.requestsTo('/api/admin/vehicles/1').length;
 
+    await _openTab(tester, 'all');
     await tester.fling(find.text('ZZZ Today Customer'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
 
@@ -318,7 +330,6 @@ void main() {
         home: VehicleDetailScreen(vehicle: Vehicle.fromJson(server.vehicles.first), user: _user()),
       ));
       await tester.pumpAndSettle();
-      await _openTab(tester, 'completed'); // somewhere other than where the new hire will land
 
       await tester.tap(find.byKey(const Key('new-hire')));
       await tester.pumpAndSettle();
@@ -346,9 +357,15 @@ void main() {
       expect(sent['to_location_name'], 'ZZZ Drop Place');
       expect(sent['hire_full_value'], '25000');
 
-      // Back on the vehicle's page, on the tab the hire belongs to (no date → Today).
-      expect(find.byKey(const Key('vehicle-header')), findsOneWidget);
+      // Jumps straight to the status page the new hire belongs to (no date → Today).
+      expect(find.text('Today · ZZZ Test Van'), findsOneWidget); // the sub-page's app bar
       expect(find.text('ZZZ Pickup Place → ZZZ Drop Place'), findsOneWidget);
+
+      // Back on the vehicle's menu page, the counts follow.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('vehicle-header')), findsOneWidget);
       final today = find.byKey(const Key('tab-today'));
       expect(find.descendant(of: today, matching: find.text('2')), findsOneWidget); // was 1
       final all = find.byKey(const Key('tab-all'));

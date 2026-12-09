@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:admin_app/models/admin_user.dart';
+import 'package:admin_app/models/vehicle_maintenance_record.dart';
 import 'package:admin_app/services/api_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,7 @@ class FakeServer {
     List<Map<String, dynamic>>? vehicles,
     Map<int, List<Map<String, dynamic>>>? hires,
     List<Map<String, dynamic>>? allHires,
+    Map<int, List<Map<String, dynamic>>>? maintenanceRecords,
     this.dashboard,
     this.canViewVehicles = true,
     this.canCreateVehicles = true,
@@ -56,6 +58,7 @@ class FakeServer {
   })  : vehicles = vehicles ?? [],
         hires = hires ?? {},
         allHires = allHires ?? [],
+        maintenanceRecords = maintenanceRecords ?? {},
         expenses = expenses ?? [],
         expenseCategories = expenseCategories ?? defaultExpenseCategories(),
         incomes = incomes ?? [],
@@ -81,6 +84,10 @@ class FakeServer {
   /// The flat list GET /admin/hires answers with — HiresScreen's general,
   /// not-scoped-to-one-vehicle list (independent of [hires] above).
   final List<Map<String, dynamic>> allHires;
+
+  /// Maintenance records per vehicle id, each already in the API's JSON
+  /// shape (see [vehicleMaintenanceRecordJson]) — mirrors [hires] above.
+  final Map<int, List<Map<String, dynamic>>> maintenanceRecords;
 
   /// The raw JSON GET /admin/dashboard answers with; [defaultDashboardJson]
   /// when not set.
@@ -192,6 +199,8 @@ class FakeServer {
   final List<Map<String, dynamic>> createdVehicles = [];
   final List<({int id, Map<String, dynamic> body})> updatedVehicles = [];
   final List<int> deletedVehicles = [];
+  final List<({Map<String, String> fields, String? billFilename})> createdMaintenanceRecords = [];
+  final List<int> deletedMaintenanceRecords = [];
   final List<Map<String, dynamic>> createdDrivers = [];
   final List<({int id, Map<String, dynamic> body})> updatedDrivers = [];
   final List<int> deletedDrivers = [];
@@ -750,6 +759,81 @@ class FakeServer {
       return _json(periods[id] ?? {'years': [], 'months_by_year': {}});
     }
 
+    final vehicleMaintenance = RegExp(r'^/admin/vehicles/(\d+)/maintenance$').firstMatch(path);
+    if (vehicleMaintenance != null) {
+      final id = int.parse(vehicleMaintenance.group(1)!);
+      final type = request.url.queryParameters['type'];
+      final all = (maintenanceRecords[id] ?? []).where((r) => type == null || r['type'] == type).toList();
+      return _json({'data': all});
+    }
+
+    if (path == '/admin/vehicle-maintenance' && request.method == 'POST') {
+      final multipart = await _parseMultipart(request);
+      final fields = multipart.fields;
+      final billFilename = multipart.slipFilename;
+      createdMaintenanceRecords.add((fields: fields, billFilename: billFilename));
+
+      Map<String, dynamic> invalid(String field, String message) => {
+            'message': message,
+            'errors': {field: [message]},
+          };
+
+      final vehicleId = int.tryParse(fields['vehicle_id'] ?? '');
+      final vehicle = vehicles.where((v) => v['id'] == vehicleId).firstOrNull;
+      if (vehicleId == null || vehicle == null) return _json(invalid('vehicle_id', 'The selected vehicle is invalid.'), 422);
+
+      final driverId = int.tryParse(fields['driver_id'] ?? '');
+      final driver = drivers.where((d) => d['id'] == driverId).firstOrNull;
+      final driverName = driver?['name'] as String? ?? referenceDrivers.where((d) => d['id'] == driverId).firstOrNull?['name'];
+      if (driverId == null) return _json(invalid('driver_id', 'The selected driver is invalid.'), 422);
+
+      final type = fields['type'];
+      if (type == null || !vehicleMaintenanceTypes.containsKey(type)) {
+        return _json(invalid('type', 'The selected type is invalid.'), 422);
+      }
+
+      final needsMileage = type == 'service' || type == 'repair';
+      final mileage = int.tryParse(fields['mileage'] ?? '');
+      if (needsMileage && mileage == null) return _json(invalid('mileage', 'The mileage field is required.'), 422);
+
+      final cost = num.tryParse(fields['cost'] ?? '');
+      if (cost == null || cost < 0.01) return _json(invalid('cost', 'The cost field must be at least 0.01.'), 422);
+
+      if (billFilename == null) return _json(invalid('bill', 'The bill field is required.'), 422);
+
+      final record = {
+        'id': (maintenanceRecords.values.expand((r) => r).map((r) => r['id'] as int).fold<int>(0, (a, b) => a > b ? a : b)) + 1,
+        'vehicle_id': vehicleId,
+        'vehicle_model': vehicle['model'],
+        'driver_id': driverId,
+        'driver_name': driverName,
+        'type': type,
+        'type_label': vehicleMaintenanceTypes[type],
+        'mileage': needsMileage ? mileage : null,
+        'cost': cost,
+        'description': (fields['description'] ?? '').isEmpty ? null : fields['description'],
+        'bill_url': 'http://localhost/fake-bill/$billFilename',
+        'created_at': DateTime.now().toIso8601String(),
+      };
+      maintenanceRecords.putIfAbsent(vehicleId, () => []).insert(0, record);
+
+      return _json({'data': record}, 201);
+    }
+
+    final maintenanceOne = RegExp(r'^/admin/vehicle-maintenance/(\d+)$').firstMatch(path);
+    if (maintenanceOne != null && request.method == 'DELETE') {
+      final id = int.parse(maintenanceOne.group(1)!);
+      for (final list in maintenanceRecords.values) {
+        final record = list.where((r) => r['id'] == id).firstOrNull;
+        if (record != null) {
+          list.remove(record);
+          deletedMaintenanceRecords.add(id);
+          return _json({'message': 'Record was deleted.'});
+        }
+      }
+      return _json({'message': 'Not found.'}, 404);
+    }
+
     final vehicleOne = RegExp(r'^/admin/vehicles/(\d+)$').firstMatch(path);
     if (vehicleOne != null) {
       final id = int.parse(vehicleOne.group(1)!);
@@ -1267,6 +1351,36 @@ Map<String, dynamic> vehicleJson({
       'pax': pax,
       'description': description,
       'stats': stats ?? zeroStats(),
+    };
+
+/// A vehicle maintenance record in the API's shape — mirrors
+/// Api\Admin\VehicleMaintenanceRecordResource.
+Map<String, dynamic> vehicleMaintenanceRecordJson({
+  required int id,
+  required int vehicleId,
+  String vehicleModel = 'ZZZ Test Van',
+  int driverId = 1,
+  String? driverName = 'ZZZ Test Driver',
+  String type = 'service',
+  int? mileage = 1000,
+  num cost = 500,
+  String? description,
+  String? billUrl = 'https://example.test/vehicle-maintenance/bill.jpg',
+  String createdAt = '2026-09-10T09:00:00+00:00',
+}) =>
+    {
+      'id': id,
+      'vehicle_id': vehicleId,
+      'vehicle_model': vehicleModel,
+      'driver_id': driverId,
+      'driver_name': driverName,
+      'type': type,
+      'type_label': vehicleMaintenanceTypes[type] ?? type,
+      'mileage': mileage,
+      'cost': cost,
+      'description': description,
+      'bill_url': billUrl,
+      'created_at': createdAt,
     };
 
 /// A driver in the API's shape — mirrors Api\Admin\DriverResource.

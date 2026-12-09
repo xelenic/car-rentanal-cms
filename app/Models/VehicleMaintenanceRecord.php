@@ -22,6 +22,8 @@ class VehicleMaintenanceRecord extends Model
         'repair' => 'Vehicle Repair',
         'parts' => 'Vehicle Parts',
         'revenue_license' => 'Revenue License',
+        'insurance' => 'Insurance',
+        'leasing' => 'Leasing',
     ];
 
     protected function casts(): array

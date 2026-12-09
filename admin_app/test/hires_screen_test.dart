@@ -17,9 +17,14 @@ Future<void> _show(WidgetTester tester, FakeServer server) async {
     MaterialApp(theme: buildAdminAppTheme(), home: HiresScreen(user: server.adminUser)),
   );
   await tester.pumpAndSettle();
+}
 
-  // Overview is the default (leading) tab; most callers want the hire list.
-  await tester.tap(find.byKey(const Key('tab-all')));
+/// Opens one of the Hires page's menu cards (Overview, All, Today, Scheduled,
+/// Completed, Cancelled) as its own page.
+Future<void> _openTab(WidgetTester tester, String key) async {
+  await tester.ensureVisible(find.byKey(Key('tab-$key')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('tab-$key')));
   await tester.pumpAndSettle();
 }
 
@@ -32,6 +37,7 @@ void main() {
         hireJson(id: 2, customer: 'ZZZ Second Customer'),
       ]),
     );
+    await _openTab(tester, 'all');
 
     expect(find.text('ZZZ First Customer'), findsOneWidget);
     expect(find.text('ZZZ Second Customer'), findsOneWidget);
@@ -45,12 +51,13 @@ void main() {
         hireJson(id: 2, customer: 'ZZZ Unscheduled Hire'),
       ]),
     );
+    await _openTab(tester, 'all');
 
     expect(find.text('Sep 27, 2026 · 3:03 PM'), findsOneWidget);
     expect(find.text('Not scheduled'), findsOneWidget);
   });
 
-  testWidgets('shows this month\'s profit summary on its own Overview tab', (tester) async {
+  testWidgets('shows this month\'s profit summary on its own Overview page', (tester) async {
     await _show(
       tester,
       FakeServer(
@@ -68,13 +75,10 @@ void main() {
       ),
     );
 
-    // Not shown on the default "All" tab — it lives on its own tab instead.
+    // Not shown on the menu grid itself — it lives on its own page instead.
     expect(find.byKey(const Key('hires-summary-profit')), findsNothing);
 
-    await tester.ensureVisible(find.byKey(const Key('tab-overview')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('tab-overview')));
-    await tester.pumpAndSettle();
+    await _openTab(tester, 'overview');
 
     expect(find.byKey(const Key('hires-summary-profit')), findsOneWidget);
     expect(find.text('Rs. 5,200.00'), findsOneWidget);
@@ -86,13 +90,10 @@ void main() {
     expect(find.text('Rs. 4,000'), findsOneWidget);
   });
 
-  testWidgets('the Overview tab shows a retry option when the dashboard fails to load', (tester) async {
+  testWidgets('the Overview page shows a retry option when the dashboard fails to load', (tester) async {
     await _show(tester, FakeServer(allHires: [hireJson(id: 1)])..failWith = 500);
 
-    await tester.ensureVisible(find.byKey(const Key('tab-overview')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('tab-overview')));
-    await tester.pumpAndSettle();
+    await _openTab(tester, 'overview');
 
     expect(find.byKey(const Key('hires-summary-profit')), findsNothing);
     expect(find.text('Retry'), findsOneWidget);
@@ -100,6 +101,7 @@ void main() {
 
   testWidgets('shows an empty state with no hires yet', (tester) async {
     await _show(tester, FakeServer());
+    await _openTab(tester, 'all');
 
     expect(find.text('No hires yet'), findsOneWidget);
     expect(find.text('Hires you book will show up here.'), findsOneWidget);
@@ -112,6 +114,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('hire-search')), 'ZZZ Nothing Like This');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
+    await _openTab(tester, 'all');
 
     expect(find.text('No hires match'), findsOneWidget);
     expect(find.text('Try a different search or filter.'), findsOneWidget);
@@ -142,6 +145,7 @@ void main() {
 
   testWidgets('tapping a hire opens its detail screen', (tester) async {
     await _show(tester, FakeServer(allHires: [hireJson(id: 7, customer: 'ZZZ Tap Me')]));
+    await _openTab(tester, 'all');
 
     await tester.tap(find.text('ZZZ Tap Me'));
     await tester.pumpAndSettle();
@@ -165,8 +169,8 @@ void main() {
     expect(find.byKey(const Key('new-hire')), findsNothing);
   });
 
-  group('status tabs', () {
-    testWidgets('shows a tab for each status, with counts for all of them', (tester) async {
+  group('status cards', () {
+    testWidgets('shows a card for each status, with counts for all of them', (tester) async {
       final now = DateTime.now();
       await _show(
         tester,
@@ -198,22 +202,22 @@ void main() {
         ]),
       );
 
-      Finder inTabBar(String text) => find.descendant(of: find.byType(TabBar), matching: find.text(text));
+      expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Scheduled'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('Cancelled'), findsOneWidget);
 
-      expect(inTabBar('All'), findsOneWidget);
-      expect(inTabBar('Today'), findsOneWidget);
-      expect(inTabBar('Scheduled'), findsOneWidget);
-      expect(inTabBar('Completed'), findsOneWidget);
-      expect(inTabBar('Cancelled'), findsOneWidget);
-      expect(inTabBar('4'), findsOneWidget); // All's badge
-      expect(inTabBar('1'), findsNWidgets(4)); // the other four tabs, one hire each
-
-      // The default "All" tab shows every hire.
-      expect(find.text('ZZZ Today Hire'), findsOneWidget);
-      expect(find.text('ZZZ Cancelled Hire'), findsOneWidget);
+      Finder badgeOf(String key) => find.descendant(of: find.byKey(Key('tab-$key')), matching: find.text('1'));
+      expect(find.descendant(of: find.byKey(const Key('tab-all')), matching: find.text('4')), findsOneWidget);
+      expect(badgeOf('today'), findsOneWidget);
+      expect(badgeOf('scheduled'), findsOneWidget);
+      expect(badgeOf('completed'), findsOneWidget);
+      expect(badgeOf('cancelled'), findsOneWidget);
     });
 
-    testWidgets('tapping a tab shows only that tab\'s hires', (tester) async {
+    testWidgets('tapping a status card opens a page with only that status\'s hires', (tester) async {
       final now = DateTime.now();
       await _show(
         tester,
@@ -233,22 +237,15 @@ void main() {
         ]),
       );
 
-      await tester.ensureVisible(find.byKey(const Key('tab-completed')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tab-completed')));
-      await tester.pumpAndSettle();
+      await _openTab(tester, 'completed');
 
       expect(find.text('ZZZ Completed Hire'), findsOneWidget);
       expect(find.text('ZZZ Today Hire'), findsNothing);
     });
 
-    testWidgets('an empty tab shows its own empty message', (tester) async {
+    testWidgets('an empty status page shows its own empty message', (tester) async {
       await _show(tester, FakeServer());
-
-      await tester.ensureVisible(find.byKey(const Key('tab-cancelled')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tab-cancelled')));
-      await tester.pumpAndSettle();
+      await _openTab(tester, 'cancelled');
 
       expect(find.text('No cancelled hires'), findsOneWidget);
     });
@@ -291,6 +288,8 @@ void main() {
 
       final requests = server.requestsTo('/api/admin/hires');
       expect(requests.last.url.queryParameters['payment_type'], 'credit');
+
+      await _openTab(tester, 'all');
       expect(find.text('ZZZ Credit Hire'), findsOneWidget);
       expect(find.text('ZZZ Cash Hire'), findsNothing);
     });
@@ -315,6 +314,8 @@ void main() {
 
       final requests = server.requestsTo('/api/admin/hires');
       expect(requests.last.url.queryParameters['payment_status'], 'partial');
+
+      await _openTab(tester, 'all');
       expect(find.text('ZZZ Partial Hire'), findsOneWidget);
       expect(find.text('ZZZ Fully Paid Hire'), findsNothing);
     });
@@ -343,6 +344,8 @@ void main() {
 
       final requests = server.requestsTo('/api/admin/hires');
       expect(requests.last.url.queryParameters['driver_id'], '11');
+
+      await _openTab(tester, 'all');
       expect(find.text('ZZZ Nimal Hire'), findsOneWidget);
       expect(find.text('ZZZ Kamal Hire'), findsNothing);
     });
@@ -368,6 +371,8 @@ void main() {
 
       final requests = server.requestsTo('/api/admin/hires');
       expect(requests.last.url.queryParameters['vehicle_id'], '21');
+
+      await _openTab(tester, 'all');
       expect(find.text('ZZZ Prius Hire'), findsOneWidget);
       expect(find.text('ZZZ Axio Hire'), findsNothing);
     });
@@ -396,6 +401,8 @@ void main() {
 
       final requests = server.requestsTo('/api/admin/hires');
       expect(requests.last.url.queryParameters['customer_id'], '31');
+
+      await _openTab(tester, 'all');
       expect(find.text('ZZZ Amal'), findsOneWidget);
       expect(find.text('ZZZ Bimal'), findsNothing);
     });
@@ -428,7 +435,7 @@ void main() {
       expect(requests.last.url.queryParameters['date_to'], today);
     });
 
-    testWidgets('a driver/vehicle/customer/date filter narrows every tab, not just All', (tester) async {
+    testWidgets('a driver/vehicle/customer/date filter narrows every status, not just All', (tester) async {
       final server = FakeServer(
         allHires: [
           hireJson(id: 1, customer: 'ZZZ Nimal Hire', driverId: 11, driver: 'ZZZ Nimal', status: 'completed'),
@@ -450,10 +457,7 @@ void main() {
       await tester.tap(find.byKey(const Key('filter-apply')));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.byKey(const Key('tab-completed')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tab-completed')));
-      await tester.pumpAndSettle();
+      await _openTab(tester, 'completed');
 
       expect(find.text('ZZZ Nimal Hire'), findsOneWidget);
       expect(find.text('ZZZ Kamal Hire'), findsNothing);

@@ -123,8 +123,8 @@ void main() {
 
     expect(find.text('Hires'), findsWidgets);
 
-    // Overview (the profit summary) is the Hires page's default tab; switch
-    // to "All" to see the hire list itself.
+    // The hire list itself lives on its own page, one tap away from the
+    // Hires page's Overview/All/Today/Scheduled/Completed/Cancelled menu.
     await tester.tap(find.byKey(const Key('tab-all')));
     await tester.pumpAndSettle();
 

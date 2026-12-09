@@ -19,6 +19,7 @@ import '../models/my_expense.dart';
 import '../models/place_suggestion.dart';
 import '../models/reference_data.dart';
 import '../models/vehicle.dart';
+import '../models/vehicle_maintenance_record.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -379,6 +380,69 @@ class ApiClient {
     if (response.statusCode == 200) {
       return PeriodOptions.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
     }
+
+    throw ApiException(_extractError(response));
+  }
+
+  /// One vehicle's repair/parts/service/revenue-license/insurance/leasing
+  /// log, newest first — every type if [type] is omitted.
+  Future<List<VehicleMaintenanceRecord>> fetchVehicleMaintenanceRecords(int vehicleId, {String? type}) async {
+    final uri = Uri.parse('$baseUrl/admin/vehicles/$vehicleId/maintenance').replace(
+      queryParameters: {'type': ?type},
+    );
+    final response = await _http.get(uri, headers: await _headers(auth: true));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return (data['data'] as List<dynamic>)
+          .map((e) => VehicleMaintenanceRecord.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+
+    throw ApiException(_extractError(response));
+  }
+
+  /// Logs a new maintenance record against a vehicle — the bill photo is
+  /// required server-side, so [billBytes] always carries one.
+  Future<VehicleMaintenanceRecord> createVehicleMaintenanceRecord({
+    required int vehicleId,
+    required int driverId,
+    required String type,
+    int? mileage,
+    required String cost,
+    String? description,
+    required List<int> billBytes,
+    String? billFilename,
+  }) async {
+    final uri = Uri.parse('$baseUrl/admin/vehicle-maintenance');
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll(await _headers(auth: true)..remove('Content-Type'));
+    request.fields['vehicle_id'] = '$vehicleId';
+    request.fields['driver_id'] = '$driverId';
+    request.fields['type'] = type;
+    if (mileage != null) request.fields['mileage'] = '$mileage';
+    request.fields['cost'] = cost;
+    if (description != null && description.isNotEmpty) request.fields['description'] = description;
+    request.files.add(http.MultipartFile.fromBytes('bill', billBytes, filename: billFilename ?? 'bill.jpg'));
+
+    final streamed = await _http.send(request);
+    final response = await http.Response.fromStream(streamed);
+
+    if (response.statusCode == 201) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return VehicleMaintenanceRecord.fromJson(data['data'] as Map<String, dynamic>);
+    }
+
+    throw ApiException(_extractError(response));
+  }
+
+  Future<void> deleteVehicleMaintenanceRecord(int id) async {
+    final response = await _http.delete(
+      Uri.parse('$baseUrl/admin/vehicle-maintenance/$id'),
+      headers: await _headers(auth: true),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 204) return;
 
     throw ApiException(_extractError(response));
   }

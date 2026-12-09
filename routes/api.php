@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Admin\OtherCompanyRevenueController as AdminOtherCo
 use App\Http\Controllers\Api\Admin\OtherIncomeController as AdminOtherIncomeController;
 use App\Http\Controllers\Api\Admin\PlaceController as AdminPlaceController;
 use App\Http\Controllers\Api\Admin\VehicleController as AdminVehicleController;
+use App\Http\Controllers\Api\Admin\VehicleMaintenanceController as AdminVehicleMaintenanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DriverArrearsLoanController;
 use App\Http\Controllers\Api\DriverDepositTransferController;
@@ -92,6 +93,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/admin/vehicles/{vehicle}', [AdminVehicleController::class, 'destroy']);
     Route::get('/admin/vehicles/{vehicle}/hires', [AdminVehicleController::class, 'hires']);
     Route::get('/admin/vehicles/{vehicle}/periods', [AdminVehicleController::class, 'periods']);
+    Route::get('/admin/vehicles/{vehicle}/maintenance', [AdminVehicleMaintenanceController::class, 'index']);
+    Route::post('/admin/vehicle-maintenance', [AdminVehicleMaintenanceController::class, 'store']);
+    Route::delete('/admin/vehicle-maintenance/{vehicleMaintenanceRecord}', [AdminVehicleMaintenanceController::class, 'destroy']);
 
     Route::get('/admin/drivers', [AdminDriverController::class, 'index']);
     Route::post('/admin/drivers', [AdminDriverController::class, 'store']);

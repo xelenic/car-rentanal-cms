@@ -138,6 +138,7 @@ void main() {
     await _show(tester, server);
 
     await _filterTo(tester, year: '2026', month: 'August');
+    await _openTab(tester, 'all');
 
     // What it asked for…
     expect(_hireQueries(server).last, {'tab': 'all', 'page': '1', 'year': '2026', 'month': '8'});
@@ -147,6 +148,10 @@ void main() {
     expect(find.text('ZZZ Aug Off'), findsOneWidget);
     expect(find.text('ZZZ Sep Today'), findsNothing);
     expect(find.text('ZZZ Last Year'), findsNothing);
+
+    // Back on the vehicle's own menu, the count and header follow too.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.descendant(of: find.byKey(const Key('tab-all')), matching: find.text('2')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('vehicle-header')), matching: find.text('Rs. 90,000')), findsOneWidget);
   });
@@ -176,8 +181,10 @@ void main() {
 
     await _filterTo(tester, year: '2026');
 
-    expect(_hireQueries(server).last, {'tab': 'all', 'page': '1', 'year': '2026'});
     expect(find.descendant(of: find.byKey(const Key('period-bar')), matching: find.text('2026')), findsOneWidget);
+
+    await _openTab(tester, 'all');
+    expect(_hireQueries(server).last, {'tab': 'all', 'page': '1', 'year': '2026'});
     expect(find.text('ZZZ Last Year'), findsNothing);
     expect(find.text('ZZZ Sep Today'), findsOneWidget);
     expect(find.text('ZZZ Aug Done'), findsOneWidget);
@@ -214,10 +221,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('period-bar')), findsNothing);
-    expect(_hireQueries(server).last.containsKey('year'), isFalse);
     expect(server.requestsTo('/api/admin/vehicles/1').last.url.queryParameters, isEmpty);
-    expect(find.text('ZZZ Last Year'), findsOneWidget);
     expect(find.textContaining('This month'), findsOneWidget);
+
+    await _openTab(tester, 'all');
+    expect(_hireQueries(server).last.containsKey('year'), isFalse);
+    expect(find.text('ZZZ Last Year'), findsOneWidget);
   });
 
   testWidgets('"Show all time" in the sheet drops it too', (tester) async {
@@ -230,6 +239,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('period-bar')), findsNothing);
+
+    await _openTab(tester, 'all');
     expect(_hireQueries(server).last.containsKey('year'), isFalse);
   });
 

@@ -12,6 +12,7 @@ import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../util/format.dart';
 import '../widgets/hire_card.dart';
+import '../widgets/menu_card.dart';
 import '../widgets/state_views.dart';
 import '../widgets/vehicle_style.dart';
 import 'hire_detail_screen.dart';
@@ -58,10 +59,12 @@ class _HireFilters {
 
 /// Every hire across the whole fleet, one tap away from the home screen —
 /// unlike before, where a hire was only reachable by drilling into the
-/// specific vehicle it belonged to. Same search + "Upcoming only" + paginated
-/// list pattern as VehiclesDashboardScreen; booking a hire here opens
-/// HireFormScreen with no vehicle pre-selected (its vehicle picker handles
-/// that already).
+/// specific vehicle it belonged to. Same search + "Upcoming only" filter bar
+/// as before, but Overview/All/Today/Scheduled/Completed/Cancelled are now a
+/// grid of cards — each its own standalone page one tap away, the same
+/// shortcut-grid pattern DriverDetailScreen uses for its own sections.
+/// Booking a hire here opens HireFormScreen with no vehicle pre-selected
+/// (its vehicle picker handles that already).
 class HiresScreen extends StatefulWidget {
   const HiresScreen({super.key, this.user});
 
@@ -71,25 +74,17 @@ class HiresScreen extends StatefulWidget {
   State<HiresScreen> createState() => _HiresScreenState();
 }
 
-class _HiresScreenState extends State<HiresScreen> with SingleTickerProviderStateMixin {
-  // "Overview" leads (and is the default tab, index 0), then one tab per
-  // HireTab — same leading-info-tab-first pattern as the Customer/Driver
-  // detail pages' own Details/Hires tabs.
-  late final TabController _tabs = TabController(length: HireTab.values.length + 1, vsync: this);
-
+class _HiresScreenState extends State<HiresScreen> {
   final _searchController = TextEditingController();
   Timer? _debounce;
 
   bool _upcomingOnly = false;
   _HireFilters _filters = const _HireFilters();
   ReferenceData? _reference;
-  DashboardSummary? _summary;
-  bool _summaryLoading = true;
-  String? _summaryError;
   Map<String, int> _tabCounts = const {};
 
   /// Bumped whenever the search, "Upcoming" toggle or filter sheet changes,
-  /// so every tab reloads from the top with the new combination.
+  /// so a reopened status page loads from the top with the new combination.
   int _epoch = 0;
 
   bool get _searching => _searchController.text.trim().isNotEmpty;
@@ -100,7 +95,7 @@ class _HiresScreenState extends State<HiresScreen> with SingleTickerProviderStat
   void initState() {
     super.initState();
     _loadReference();
-    _loadSummary();
+    _loadTabCounts();
   }
 
   /// Populates the filter sheet's driver/vehicle/customer dropdowns. Best
@@ -114,38 +109,40 @@ class _HiresScreenState extends State<HiresScreen> with SingleTickerProviderStat
     }
   }
 
-  /// This month's company-wide totals — the same figures as the Overview
-  /// page, independent of whatever tab or driver/vehicle/customer/date
-  /// filter the hire lists are narrowed to. Shown on its own "Overview" tab
-  /// rather than the hire lists, which have nothing to do with it failing
-  /// or still loading.
-  Future<void> _loadSummary() async {
-    setState(() {
-      _summaryLoading = true;
-      _summaryError = null;
-    });
-
+  /// Every status's hire count, for the grid's badges — any status's own
+  /// hires fetch comes back with every status's count together, so one
+  /// lightweight "All" fetch seeds them all without opening a page.
+  Future<void> _loadTabCounts() async {
     try {
-      final summary = await ApiClient.instance.fetchDashboard();
-      if (mounted) setState(() => _summary = summary);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _summaryError = e.message);
+      final page = await ApiClient.instance.fetchHires(
+        search: _searchController.text.trim(),
+        upcoming: _upcomingOnly,
+        driverId: _filters.driverId,
+        vehicleId: _filters.vehicleId,
+        customerId: _filters.customerId,
+        paymentType: _filters.paymentType,
+        paymentStatus: _filters.paymentStatus,
+        dateFrom: _filters.dateFrom,
+        dateTo: _filters.dateTo,
+        tab: HireTab.all,
+      );
+      if (mounted) setState(() => _tabCounts = page.summary.tabCounts);
     } catch (_) {
-      if (mounted) setState(() => _summaryError = 'Could not reach the server. Check your connection and try again.');
-    } finally {
-      if (mounted) setState(() => _summaryLoading = false);
+      // Best effort — the grid's badges just keep whatever they last had.
     }
   }
 
   @override
   void dispose() {
-    _tabs.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  void _reloadTabs() => setState(() => _epoch++);
+  void _reloadTabs() {
+    setState(() => _epoch++);
+    _loadTabCounts();
+  }
 
   void _onSearchChanged(String _) {
     _debounce?.cancel();
@@ -171,7 +168,44 @@ class _HiresScreenState extends State<HiresScreen> with SingleTickerProviderStat
         _filters = result;
         _epoch++;
       });
+      _loadTabCounts();
     }
+  }
+
+  /// Opens one status's hires as its own page — mirrors
+  /// DriverDetailScreen's and VehicleDetailScreen's own "tap a section, open
+  /// its page" pattern.
+  Future<void> _openTab(HireTab tab) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: Text(tab.label)),
+        body: _HiresListTab(
+          key: ValueKey('${tab.apiValue}-$_epoch'),
+          tab: tab,
+          search: _searchController.text.trim(),
+          upcoming: _upcomingOnly,
+          filtering: _filtering,
+          driverId: _filters.driverId,
+          vehicleId: _filters.vehicleId,
+          customerId: _filters.customerId,
+          paymentType: _filters.paymentType,
+          paymentStatus: _filters.paymentStatus,
+          dateFrom: _filters.dateFrom,
+          dateTo: _filters.dateTo,
+          user: widget.user,
+          onTabCounts: _onTabCounts,
+        ),
+      ),
+    ));
+  }
+
+  Future<void> _openOverview() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Overview')),
+        body: const _HiresOverviewTab(),
+      ),
+    ));
   }
 
   Future<void> _bookHire() async {
@@ -182,16 +216,38 @@ class _HiresScreenState extends State<HiresScreen> with SingleTickerProviderStat
 
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hire #${created.id} booked.')));
     setState(() => _epoch++);
-    // +1 — Overview is the leading tab, so every HireTab sits one index later.
-    _tabs.animateTo(1 + HireTab.values.indexOf(tabOfNewHire(created)));
+    await _loadTabCounts();
+    if (!mounted) return;
+    await _openTab(tabOfNewHire(created));
   }
 
-  /// Every tab's hire count comes back on every tab's own fetch (the server
-  /// computes them together regardless of which tab asked), so whichever
-  /// tab loads first — or reloads — keeps the TabBar's badges current.
+  /// Every status's hire count comes back on every status's own fetch (the
+  /// server computes them together regardless of which one asked), so
+  /// whichever status page loads or reloads keeps the grid's badges current.
   void _onTabCounts(Map<String, int> counts) {
     if (mounted) setState(() => _tabCounts = counts);
   }
+
+  /// Built fresh on every build (not cached) so its colors always reflect
+  /// whichever theme is active right now — see AppColors in theme/app_theme.dart.
+  List<MenuCardItem> get _menuItems => [
+        MenuCardItem(
+          key: 'overview',
+          label: 'Overview',
+          icon: Icons.dashboard_rounded,
+          color: AppColors.info,
+          onTap: _openOverview,
+        ),
+        for (final tab in HireTab.values)
+          MenuCardItem(
+            key: tab.apiValue,
+            label: tab.label,
+            icon: _hireTabIcon(tab),
+            color: hireTabColor(tab),
+            count: _tabCounts[tab.apiValue] ?? 0,
+            onTap: () => _openTab(tab),
+          ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -267,62 +323,20 @@ class _HiresScreenState extends State<HiresScreen> with SingleTickerProviderStat
               ],
             ),
           ),
-          Container(
-            color: AppColors.surface,
-            child: TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.textSecondary,
-              indicatorColor: AppColors.primary,
-              dividerColor: AppColors.border,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-              tabs: [
-                const Tab(key: Key('tab-overview'), text: 'Overview'),
-                for (final tab in HireTab.values)
-                  Tab(
-                    key: Key('tab-${tab.apiValue}'),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(tab.label),
-                        const SizedBox(width: 6),
-                        _CountBadge(count: _tabCounts[tab.apiValue] ?? 0, color: hireTabColor(tab)),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
           Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                _HiresOverviewTab(
-                  loading: _summaryLoading,
-                  error: _summaryError,
-                  summary: _summary,
-                  onRetry: _loadSummary,
-                ),
-                for (final tab in HireTab.values)
-                  _HiresListTab(
-                    key: ValueKey('${tab.apiValue}-$_epoch'),
-                    tab: tab,
-                    search: _searchController.text.trim(),
-                    upcoming: _upcomingOnly,
-                    filtering: _filtering,
-                    driverId: _filters.driverId,
-                    vehicleId: _filters.vehicleId,
-                    customerId: _filters.customerId,
-                    paymentType: _filters.paymentType,
-                    paymentStatus: _filters.paymentStatus,
-                    dateFrom: _filters.dateFrom,
-                    dateTo: _filters.dateTo,
-                    user: widget.user,
-                    onTabCounts: _onTabCounts,
-                  ),
-              ],
+            child: GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              itemCount: _menuItems.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 14,
+                childAspectRatio: 1.05,
+              ),
+              itemBuilder: (context, index) {
+                final item = _menuItems[index];
+                return MenuCard(key: Key('tab-${item.key}'), item: item);
+              },
             ),
           ),
         ],
@@ -331,37 +345,18 @@ class _HiresScreenState extends State<HiresScreen> with SingleTickerProviderStat
   }
 }
 
-class _CountBadge extends StatelessWidget {
-  const _CountBadge({required this.count, required this.color});
+IconData _hireTabIcon(HireTab tab) => switch (tab) {
+      HireTab.all => Icons.event_note_rounded,
+      HireTab.today => Icons.today_rounded,
+      HireTab.scheduled => Icons.event_available_rounded,
+      HireTab.completed => Icons.check_circle_outline_rounded,
+      HireTab.cancelled => Icons.cancel_outlined,
+    };
 
-  final int count;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = count > 0;
-    final shade = active ? color : AppColors.textMuted;
-
-    return Container(
-      constraints: const BoxConstraints(minWidth: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: shade.withValues(alpha: active ? 0.12 : 0.08),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        '$count',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: shade),
-      ),
-    );
-  }
-}
-
-/// One tab's list of hires: loads its first page when first shown, keeps
-/// what it loaded while the other tabs are visited, and pages as you scroll.
-/// Same search/upcoming/driver/vehicle/customer/date filters as every tab,
-/// just split by status — mirrors VehicleDetailScreen's own per-tab list.
+/// One status's list of hires, as its own page: loads its first page when
+/// opened, and pages as you scroll. Same search/upcoming/driver/vehicle/
+/// customer/date filters as every status — mirrors VehicleDetailScreen's
+/// own per-status page.
 class _HiresListTab extends StatefulWidget {
   const _HiresListTab({
     super.key,
@@ -408,16 +403,13 @@ class _HiresListTab extends StatefulWidget {
   State<_HiresListTab> createState() => _HiresListTabState();
 }
 
-class _HiresListTabState extends State<_HiresListTab> with AutomaticKeepAliveClientMixin {
+class _HiresListTabState extends State<_HiresListTab> {
   List<Hire> _hires = [];
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
   int _page = 1;
   bool _hasMore = false;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -503,8 +495,6 @@ class _HiresListTabState extends State<_HiresListTab> with AutomaticKeepAliveCli
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -566,30 +556,58 @@ class _HiresListTabState extends State<_HiresListTab> with AutomaticKeepAliveCli
   }
 }
 
-/// The Hires page's own "Overview" tab — this month's profit summary, loaded
-/// once up front rather than per hire-status tab, since it has nothing to do
-/// with which status is being browsed.
-class _HiresOverviewTab extends StatelessWidget {
-  const _HiresOverviewTab({required this.loading, required this.error, required this.summary, required this.onRetry});
+/// The Hires page's own "Overview" card's page — this month's profit
+/// summary, fetched fresh each time it's opened, same as every other
+/// status's own page.
+class _HiresOverviewTab extends StatefulWidget {
+  const _HiresOverviewTab();
 
-  final bool loading;
-  final String? error;
-  final DashboardSummary? summary;
-  final VoidCallback onRetry;
+  @override
+  State<_HiresOverviewTab> createState() => _HiresOverviewTabState();
+}
+
+class _HiresOverviewTabState extends State<_HiresOverviewTab> {
+  DashboardSummary? _summary;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final summary = await ApiClient.instance.fetchDashboard();
+      if (mounted) setState(() => _summary = summary);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not reach the server. Check your connection and try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
+    if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (error != null) {
-      return ErrorState(message: error!, onRetry: onRetry);
+    if (_error != null) {
+      return ErrorState(message: _error!, onRetry: _load);
     }
 
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [_HiresSummaryCard(summary: summary!)],
+      children: [_HiresSummaryCard(summary: _summary!)],
     );
   }
 }

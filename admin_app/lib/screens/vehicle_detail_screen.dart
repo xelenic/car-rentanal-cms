@@ -6,19 +6,26 @@ import '../models/hire_period.dart';
 import '../models/hire_tab.dart';
 import '../models/reference_data.dart';
 import '../models/vehicle.dart';
+import '../models/vehicle_maintenance_record.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../util/format.dart';
 import '../widgets/hire_card.dart';
+import '../widgets/menu_card.dart';
 import '../widgets/state_views.dart';
+import '../widgets/vehicle_maintenance_tab.dart';
 import '../widgets/vehicle_style.dart';
 import 'add_vehicle_screen.dart';
 import 'hire_form_screen.dart';
 import 'hire_detail_screen.dart';
 
-/// One vehicle in full: its details and numbers up top, its hires below split
-/// into tabs (All, Today, Scheduled, Completed, Cancelled), a filter to one
-/// month or year, and a button to book a new hire for it.
+/// One vehicle in full: its details and numbers up top, then a grid of cards
+/// — its hires by status (All, Today, Scheduled, Completed, Cancelled) and
+/// its maintenance log (Vehicle Repair, Vehicle Parts, Vehicle Service,
+/// Revenue License, Insurance, Leasing) — each its own standalone page one
+/// tap away, the same shortcut-grid pattern DriverDetailScreen and
+/// HiresScreen use for their own sections — plus a filter to one month or
+/// year (for the hire cards only), and a button to book a new hire for it.
 class VehicleDetailScreen extends StatefulWidget {
   const VehicleDetailScreen({super.key, required this.vehicle, this.user});
 
@@ -33,16 +40,20 @@ class VehicleDetailScreen extends StatefulWidget {
   State<VehicleDetailScreen> createState() => _VehicleDetailScreenState();
 }
 
-class _VehicleDetailScreenState extends State<VehicleDetailScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: HireTab.values.length, vsync: this);
+class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
   late Vehicle _vehicle = widget.vehicle;
 
-  /// Bumped to make every tab load again from the top (after a hire is created
-  /// or the filter changes).
+  /// Bumped to make a reopened tab load again from the top (after a hire is
+  /// created or the filter changes).
   int _epoch = 0;
 
   /// The month or year the page is narrowed to; null shows all time.
   HirePeriod? _period;
+
+  /// Every maintenance type's record count, for the menu's badges — comes
+  /// from one unfiltered fetch (independent of the hire period filter,
+  /// which only narrows the hire-status cards).
+  Map<String, int> _maintenanceCounts = const {};
 
   bool get _canCreateHires => widget.user?.canCreateHires ?? false;
   bool get _canEdit => widget.user?.canUpdateVehicles ?? false;
@@ -52,12 +63,23 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> with SingleTi
   void initState() {
     super.initState();
     _reloadVehicle();
+    _loadMaintenanceCounts();
   }
 
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
+  /// Best effort — a failure just leaves the maintenance cards' badges at
+  /// whatever they last had.
+  Future<void> _loadMaintenanceCounts() async {
+    try {
+      final records = await ApiClient.instance.fetchVehicleMaintenanceRecords(_vehicle.id);
+      if (!mounted) return;
+      final counts = <String, int>{};
+      for (final record in records) {
+        counts[record.type] = (counts[record.type] ?? 0) + 1;
+      }
+      setState(() => _maintenanceCounts = counts);
+    } catch (_) {
+      // Keep the counts we have.
+    }
   }
 
   /// Refreshes the numbers and tab counts. A failure keeps what's shown.
@@ -70,6 +92,40 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> with SingleTi
     } catch (_) {
       // Keep the numbers we have.
     }
+  }
+
+  /// Opens one status's hires as its own page — mirrors
+  /// DriverDetailScreen's own "tap a section, open its page" pattern.
+  Future<void> _openTab(HireTab tab) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: Text('${tab.label} · ${_vehicle.model}')),
+        body: _VehicleHiresTab(
+          key: ValueKey('${tab.apiValue}-$_epoch'),
+          vehicleId: _vehicle.id,
+          tab: tab,
+          period: _period,
+          user: widget.user,
+          onChanged: _reloadVehicle,
+        ),
+      ),
+    ));
+    if (mounted) _reloadVehicle();
+  }
+
+  /// Opens one maintenance type's records as its own page — same pattern as
+  /// _openTab, just for Repair/Parts/Service/Revenue License/Insurance/Leasing
+  /// instead of a hire status.
+  Future<void> _openMaintenanceTab(String type) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => VehicleMaintenanceTab(
+        vehicleId: _vehicle.id,
+        type: type,
+        color: _maintenanceColor(type),
+        user: widget.user,
+        onChanged: _loadMaintenanceCounts,
+      ),
+    ));
   }
 
   Future<void> _newHire() async {
@@ -85,8 +141,9 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> with SingleTi
       _period = null;
       _epoch++;
     });
-    _tabs.animateTo(HireTab.values.indexOf(tabOfNewHire(created)));
-    _reloadVehicle();
+    await _reloadVehicle();
+    if (!mounted) return;
+    await _openTab(tabOfNewHire(created));
   }
 
   Future<void> _pickPeriod() async {
@@ -198,54 +255,78 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> with SingleTi
         children: [
           _VehicleHeader(vehicle: _vehicle, showThisMonth: _period == null),
           if (_period != null) _PeriodBar(period: _period!, onClear: () => _setPeriod(null)),
-          Container(
-            color: AppColors.surface,
-            child: TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.textSecondary,
-              indicatorColor: AppColors.primary,
-              dividerColor: AppColors.border,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-              tabs: [
-                for (final tab in HireTab.values)
-                  Tab(
-                    key: Key('tab-${tab.apiValue}'),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(tab.label),
-                        const SizedBox(width: 6),
-                        _CountBadge(count: _vehicle.stats.counts.of(tab), color: hireTabColor(tab)),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
           Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                for (final tab in HireTab.values)
-                  _VehicleHiresTab(
-                    key: ValueKey('${tab.apiValue}-$_epoch'),
-                    vehicleId: _vehicle.id,
-                    tab: tab,
-                    period: _period,
-                    user: widget.user,
-                    onChanged: _reloadVehicle,
-                  ),
-              ],
+            child: GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              itemCount: _menuItems.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 14,
+                childAspectRatio: 1.05,
+              ),
+              itemBuilder: (context, index) {
+                final item = _menuItems[index];
+                return MenuCard(key: Key('tab-${item.key}'), item: item);
+              },
             ),
           ),
         ],
       ),
     );
   }
+
+  /// Built fresh on every build (not cached) so its colors always reflect
+  /// whichever theme is active right now — see AppColors in theme/app_theme.dart.
+  List<MenuCardItem> get _menuItems => [
+        for (final tab in HireTab.values)
+          MenuCardItem(
+            key: tab.apiValue,
+            label: tab.label,
+            icon: _hireTabIcon(tab),
+            color: hireTabColor(tab),
+            count: _vehicle.stats.counts.of(tab),
+            onTap: () => _openTab(tab),
+          ),
+        for (final type in vehicleMaintenanceTypes.keys)
+          MenuCardItem(
+            key: type,
+            label: vehicleMaintenanceTypes[type]!,
+            icon: _maintenanceIcon(type),
+            color: _maintenanceColor(type),
+            count: _maintenanceCounts[type] ?? 0,
+            onTap: () => _openMaintenanceTab(type),
+          ),
+      ];
 }
+
+IconData _hireTabIcon(HireTab tab) => switch (tab) {
+      HireTab.all => Icons.event_note_rounded,
+      HireTab.today => Icons.today_rounded,
+      HireTab.scheduled => Icons.event_available_rounded,
+      HireTab.completed => Icons.check_circle_outline_rounded,
+      HireTab.cancelled => Icons.cancel_outlined,
+    };
+
+IconData _maintenanceIcon(String type) => switch (type) {
+      'repair' => Icons.handyman_rounded,
+      'parts' => Icons.settings_input_component_rounded,
+      'service' => Icons.build_circle_rounded,
+      'revenue_license' => Icons.assignment_rounded,
+      'insurance' => Icons.shield_rounded,
+      'leasing' => Icons.handshake_rounded,
+      _ => Icons.receipt_long_rounded,
+    };
+
+Color _maintenanceColor(String type) => switch (type) {
+      'repair' => const Color(0xFFDC2626),
+      'parts' => const Color(0xFF9333EA),
+      'service' => const Color(0xFF2563EB),
+      'revenue_license' => const Color(0xFFCA8A04),
+      'insurance' => const Color(0xFF059669),
+      'leasing' => const Color(0xFFEA580C),
+      _ => AppColors.textMuted,
+    };
 
 /// The vehicle's model facts and money totals, kept short so the lists below
 /// get the screen.
@@ -360,35 +441,8 @@ class _VehicleHeader extends StatelessWidget {
   }
 }
 
-class _CountBadge extends StatelessWidget {
-  const _CountBadge({required this.count, required this.color});
-
-  final int count;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = count > 0;
-    final shade = active ? color : AppColors.textMuted;
-
-    return Container(
-      constraints: const BoxConstraints(minWidth: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: shade.withValues(alpha: active ? 0.12 : 0.08),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        '$count',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: shade),
-      ),
-    );
-  }
-}
-
-/// One tab's list of hires: loads its first page when first shown, keeps
-/// what it loaded while the other tabs are visited, and pages as you scroll.
+/// One status's list of hires, as its own page: loads its first page when
+/// opened, and pages as you scroll.
 class _VehicleHiresTab extends StatefulWidget {
   const _VehicleHiresTab({
     super.key,
@@ -412,16 +466,13 @@ class _VehicleHiresTab extends StatefulWidget {
   State<_VehicleHiresTab> createState() => _VehicleHiresTabState();
 }
 
-class _VehicleHiresTabState extends State<_VehicleHiresTab> with AutomaticKeepAliveClientMixin {
+class _VehicleHiresTabState extends State<_VehicleHiresTab> {
   List<Hire> _hires = [];
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
   int _page = 1;
   bool _hasMore = false;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -492,8 +543,6 @@ class _VehicleHiresTabState extends State<_VehicleHiresTab> with AutomaticKeepAl
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
