@@ -516,6 +516,23 @@ it('shows the month\'s salary calculation, with only salary-deductible expenses 
     $response->assertDontSee('Vehicle Repair');
 });
 
+it('shows the Salary tab\'s own Credit Hires amount and count for the selected month, not another driver\'s or another month\'s', function () {
+    driverShowAdmin();
+    $driver = driverShowDriver();
+    $someoneElse = driverShowDriver('ZZZ Kamal');
+
+    driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 1500]);
+    driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-12 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 2500]);
+    driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-14 10:00:00', 'payment_type' => 'cash', 'hire_full_value' => 9999]);
+    driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-08-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 9999]);
+    driverShowHire(['driver_id' => $someoneElse->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 9999]);
+
+    $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=salary');
+
+    $response->assertOk();
+    $response->assertSeeInOrder(['Credit Hires', 'Rs. 4,000.00', '2 hires']);
+});
+
 it('says so when there are no hires to calculate salary from', function () {
     driverShowAdmin();
     $driver = driverShowDriver();

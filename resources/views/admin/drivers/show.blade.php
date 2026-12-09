@@ -442,8 +442,9 @@
                 @endforeach
             </div>
         @elseif ($tab === 'salary')
+            @php $creditHireCount = $periodHires->where('payment_type', 'credit')->count(); @endphp
             <div class="p-3">
-                <div class="row row-cols-2 row-cols-md-3 g-2 mb-3">
+                <div class="row row-cols-2 row-cols-md-4 g-2 mb-3">
                     <div class="col">
                         <div class="text-muted" style="font-size: .7rem;">Total Hired Value</div>
                         <div class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSalary['hire_full_value_total'], 2) }}</div>
@@ -455,6 +456,11 @@
                     <div class="col">
                         <div class="text-muted" style="font-size: .7rem;">Commission</div>
                         <div class="fw-semibold" style="color: #1baf7a; font-size: .85rem;">Rs. {{ number_format($periodSummary['commission_total'], 2) }}</div>
+                    </div>
+                    <div class="col">
+                        <div class="text-muted" style="font-size: .7rem;">Credit Hires</div>
+                        <div class="fw-semibold" style="color: #4f46e5; font-size: .85rem;">Rs. {{ number_format($periodSalary['hire_full_value_by_payment_type']['credit'] ?? 0, 2) }}</div>
+                        <div class="text-muted" style="font-size: .7rem;">{{ $creditHireCount }} {{ \Illuminate\Support\Str::plural('hire', $creditHireCount) }}</div>
                     </div>
                 </div>
 
