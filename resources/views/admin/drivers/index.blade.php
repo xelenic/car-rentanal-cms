@@ -124,6 +124,7 @@
                         <th>License</th>
                         <th>Contact</th>
                         <th>Documents</th>
+                        <th>Joined</th>
                         <th>Salary ({{ $periodLabel }})</th>
                         <th>Credit Hire ({{ $periodLabel }})</th>
                         <th class="text-end">Actions</th>
@@ -163,6 +164,9 @@
                                     <span class="text-muted small">&mdash;</span>
                                 @endif
                             </td>
+                            <td class="text-muted" style="font-size: .8rem;">
+                                {{ $driver->joined_at?->format('M j, Y') ?? '—' }}
+                            </td>
                             <td>
                                 @php
                                     $salary = $salaries[$driver->id];
@@ -173,6 +177,9 @@
                                     {{ (float) $displayAmount < 0 ? '-' : '' }}Rs. {{ number_format(abs($displayAmount), 2) }}
                                 </button>
                                 <div class="text-muted" style="font-size: .72rem;">{{ $salary['hire_count'] }} hire{{ $salary['hire_count'] === 1 ? '' : 's' }}</div>
+                                @if ($salary['seniority_allowance'] > 0)
+                                    <div class="text-success" style="font-size: .7rem;">+Rs. {{ number_format($salary['seniority_allowance'], 2) }} seniority</div>
+                                @endif
                                 @if ($salary['advance_deduction_total'] > 0)
                                     <div class="text-danger" style="font-size: .7rem;">-Rs. {{ number_format($salary['advance_deduction_total'], 2) }} advance</div>
                                 @endif
@@ -218,7 +225,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">
+                            <td colspan="8" class="text-center text-muted py-4">
                                 <i class="bi bi-person-badge fs-4 d-block mb-1"></i>
                                 No drivers found.
                             </td>

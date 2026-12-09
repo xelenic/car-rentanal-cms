@@ -81,6 +81,7 @@ class PayrollController extends Controller implements HasMiddleware
                 'our_hire_value_total' => $calculation['our_hire_value_total'],
                 'expenses_total' => $calculation['expenses_total'],
                 'salary' => $calculation['salary'],
+                'seniority_allowance' => $calculation['seniority_allowance'],
                 'advance_deduction_total' => $calculation['advance_deduction_total'],
                 'carryover_deduction_total' => $calculation['carryover_deduction_total'],
                 'arrears_deduction_total' => $calculation['arrears_deduction_total'],

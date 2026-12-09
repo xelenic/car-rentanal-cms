@@ -476,7 +476,7 @@
                     </div>
                 </div>
 
-                @if ($periodSalary['hire_count'] === 0 && $periodSalary['advance_deduction_total'] <= 0 && $periodSalary['carryover_deduction_total'] <= 0 && $periodSalary['arrears_deduction_total'] <= 0)
+                @if ($periodSalary['hire_count'] === 0 && $periodSalary['advance_deduction_total'] <= 0 && $periodSalary['carryover_deduction_total'] <= 0 && $periodSalary['arrears_deduction_total'] <= 0 && $periodSalary['seniority_allowance'] <= 0)
                     <div class="text-center text-muted py-4">
                         <i class="bi bi-cash-coin fs-3 d-block mb-2"></i>
                         No hires recorded for {{ $periodLabel }} yet.
@@ -505,6 +505,12 @@
                             <span class="fw-semibold" style="font-size: .9rem;">{{ $periodSalary['salary_percentage'] }}% Driver Salary</span>
                             <span class="fw-bold text-success" style="font-size: 1.1rem;">Rs. {{ number_format($periodSalary['salary'], 2) }}</span>
                         </div>
+                        @if ($periodSalary['seniority_allowance'] > 0)
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted" style="font-size: .82rem;">Seniority Allowance (12+ months)</span>
+                                <span class="fw-semibold text-success" style="font-size: .85rem;">+Rs. {{ number_format($periodSalary['seniority_allowance'], 2) }}</span>
+                            </div>
+                        @endif
                         @if ($periodSalary['advance_deduction_total'] > 0)
                             <div class="d-flex align-items-center justify-content-between mb-2">
                                 <span class="text-muted" style="font-size: .82rem;">Salary Advance Deduction</span>

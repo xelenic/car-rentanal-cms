@@ -554,6 +554,45 @@ it('shows the month\'s salary calculation, with only salary-deductible expenses 
     $response->assertDontSee('Vehicle Repair');
 });
 
+it('adds the Rs. 5,000 Seniority Allowance once a driver has completed 12 months of service', function () {
+    driverShowAdmin();
+    $driver = driverShowDriver();
+    $driver->update(['joined_at' => '2025-09-16']); // exactly 12 months before 2026-09-30
+    driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'our_hire_value' => 1000]);
+
+    $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=salary');
+
+    $response->assertOk();
+    $response->assertViewHas('periodSalary', fn (array $salary) => $salary['seniority_allowance'] === 5000.0
+        && $salary['net_salary_payable'] === 5200.0); // 20% of 1000 + 5000
+    $response->assertSeeInOrder(['Seniority Allowance', 'Rs. 5,000.00']);
+});
+
+it('withholds the Seniority Allowance from a driver who hasn\'t reached 12 months yet', function () {
+    driverShowAdmin();
+    $driver = driverShowDriver();
+    $driver->update(['joined_at' => '2025-10-01']); // under 12 months before 2026-09-30
+    driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'our_hire_value' => 1000]);
+
+    $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=salary');
+
+    $response->assertOk();
+    $response->assertViewHas('periodSalary', fn (array $salary) => $salary['seniority_allowance'] === 0.0);
+    $response->assertDontSee('Seniority Allowance');
+});
+
+it('doesn\'t retroactively apply the Seniority Allowance to a month before the driver actually reached 12 months', function () {
+    driverShowAdmin();
+    $driver = driverShowDriver();
+    $driver->update(['joined_at' => '2025-09-16']);
+    driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-08-10 10:00:00', 'our_hire_value' => 1000]);
+
+    $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=8&tab=salary');
+
+    $response->assertOk();
+    $response->assertViewHas('periodSalary', fn (array $salary) => $salary['seniority_allowance'] === 0.0);
+});
+
 it('shows the Salary tab\'s own Credit Hires amount and count for the selected month, not another driver\'s or another month\'s', function () {
     driverShowAdmin();
     $driver = driverShowDriver();

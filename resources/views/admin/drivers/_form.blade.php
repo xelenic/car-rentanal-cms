@@ -51,7 +51,34 @@
         @endif
     </div>
 
-    <div class="col-md-6"></div>
+    <div class="col-md-6">
+        <label for="{{ $idPrefix }}-joined_at" class="form-label">Joined Date</label>
+        @php $joinedAt = $isActive ? old('joined_at') : $driver?->joined_at?->toDateString(); @endphp
+        <input id="{{ $idPrefix }}-joined_at" type="date" name="joined_at" value="{{ $joinedAt }}"
+            class="form-control @if ($formErrors->has('joined_at')) is-invalid @endif">
+        @if ($formErrors->has('joined_at'))
+            <div class="invalid-feedback">{{ $formErrors->first('joined_at') }}</div>
+        @else
+            <div class="form-text">Defaults to today when left blank on a new driver. 12+ months here adds the Seniority Allowance.</div>
+        @endif
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $idPrefix }}-seniority_allowance_amount" class="form-label">Seniority Allowance Amount</label>
+        @php
+            $seniorityAllowanceAmount = $isActive
+                ? old('seniority_allowance_amount')
+                : ($driver?->seniority_allowance_amount ?? \App\Services\DriverSalaryCalculator::SENIORITY_ALLOWANCE_AMOUNT);
+        @endphp
+        <input id="{{ $idPrefix }}-seniority_allowance_amount" type="number" min="0" step="0.01" name="seniority_allowance_amount"
+            value="{{ $seniorityAllowanceAmount }}"
+            class="form-control @if ($formErrors->has('seniority_allowance_amount')) is-invalid @endif">
+        @if ($formErrors->has('seniority_allowance_amount'))
+            <div class="invalid-feedback">{{ $formErrors->first('seniority_allowance_amount') }}</div>
+        @else
+            <div class="form-text">Paid monthly once Joined Date reaches 12 months. Defaults to Rs. {{ number_format(\App\Services\DriverSalaryCalculator::SENIORITY_ALLOWANCE_AMOUNT, 2) }} if left blank.</div>
+        @endif
+    </div>
 
     <div class="col-md-6">
         <label for="{{ $idPrefix }}-password" class="form-label">Password</label>

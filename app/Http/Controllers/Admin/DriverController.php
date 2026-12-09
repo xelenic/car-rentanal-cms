@@ -315,6 +315,9 @@ class DriverController extends Controller implements HasMiddleware
         $data = $this->validated($request);
         unset($data['driver_id_softcopy'], $data['tourism_board_license']);
 
+        $data['joined_at'] = $data['joined_at'] ?? now()->toDateString();
+        $data['seniority_allowance_amount'] = $data['seniority_allowance_amount'] ?? DriverSalaryCalculator::SENIORITY_ALLOWANCE_AMOUNT;
+
         $plainPassword = $data['password'];
         $data['driver_id_softcopy_path'] = $this->storeFile($request, 'driver_id_softcopy');
         $data['tourism_board_license_path'] = $this->storeFile($request, 'tourism_board_license');
@@ -340,6 +343,10 @@ class DriverController extends Controller implements HasMiddleware
     {
         $data = $this->validated($request, $driver);
         unset($data['driver_id_softcopy'], $data['tourism_board_license']);
+
+        // The column disallows null — if the field was cleared rather than
+        // given a new value, keep whatever this driver already had.
+        $data['seniority_allowance_amount'] = $data['seniority_allowance_amount'] ?? $driver->seniority_allowance_amount;
 
         $plainPassword = $data['password'] ?? null;
         unset($data['password']);
@@ -411,6 +418,8 @@ class DriverController extends Controller implements HasMiddleware
                 Rule::unique('drivers', 'email')->ignore($driver?->id),
                 Rule::unique('users', 'email')->ignore($driver?->user_id),
             ],
+            'joined_at' => ['nullable', 'date'],
+            'seniority_allowance_amount' => ['nullable', 'numeric', 'min:0'],
             'password' => [$driver ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
         ]);
     }

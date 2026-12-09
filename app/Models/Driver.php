@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'user_id', 'name', 'license', 'driver_id_softcopy_path', 'contact_number',
     'additional_phone_number', 'tourism_board_license_path', 'email', 'password',
+    'joined_at', 'seniority_allowance_amount',
 ])]
 #[Hidden(['password'])]
 class Driver extends Model
@@ -19,6 +20,8 @@ class Driver extends Model
     {
         return [
             'password' => 'hashed',
+            'joined_at' => 'date',
+            'seniority_allowance_amount' => 'decimal:2',
         ];
     }
 

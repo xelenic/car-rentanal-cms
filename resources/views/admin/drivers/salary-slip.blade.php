@@ -95,6 +95,12 @@
             <td>20% Driver Salary</td>
             <td class="amount">Rs. {{ number_format($payroll->salary, 2) }}</td>
         </tr>
+        @if ((float) $payroll->seniority_allowance > 0)
+            <tr>
+                <td>Seniority Allowance (12+ months)</td>
+                <td class="amount positive">+Rs. {{ number_format($payroll->seniority_allowance, 2) }}</td>
+            </tr>
+        @endif
     </table>
 
     <div class="section-title">Deductions</div>

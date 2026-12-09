@@ -34,9 +34,19 @@ class DriverSalaryCalculator
 
     public const SALARY_PERCENTAGE = 20;
 
+    /**
+     * A driver who has completed this many months of service (counted from
+     * their joined_at date to the end of the month being calculated) gets
+     * SENIORITY_ALLOWANCE_AMOUNT added on top of their salary every month
+     * from then on.
+     */
+    public const SENIORITY_ALLOWANCE_MONTHS = 12;
+
+    public const SENIORITY_ALLOWANCE_AMOUNT = 5000.0;
+
     public static function calculate(Driver $driver, int $year, int $month): array
     {
-        return self::calculateForQuery($driver->hires(), $year, $month, $driver->id);
+        return self::calculateForQuery($driver->hires(), $year, $month, $driver->id, $driver);
     }
 
     /**
@@ -60,7 +70,7 @@ class DriverSalaryCalculator
         return self::calculateForQuery($vehicle->hires(), $year, $month, null);
     }
 
-    private static function calculateForQuery(Builder $query, int $year, int $month, ?int $driverId): array
+    private static function calculateForQuery(Builder $query, int $year, int $month, ?int $driverId, ?Driver $driver = null): array
     {
         $monthHires = $query
             ->inMonth($year, $month)
@@ -166,7 +176,25 @@ class DriverSalaryCalculator
         }
 
         $arrearsDeductionTotal = round((float) $arrearsQuery->sum('amount'), 2);
-        $netSalaryPayable = round(max($salary - $advanceDeductionTotal - $carryoverDeductionTotal - $arrearsDeductionTotal, 0), 2);
+
+        // A flat allowance on top of salary once a driver has been with the
+        // company 12+ months — counted as of the end of the month being
+        // calculated, so it only starts appearing from the month they
+        // actually cross that mark, not retroactively. The amount itself is
+        // set per driver (see Driver::$seniority_allowance_amount), defaulting
+        // to SENIORITY_ALLOWANCE_AMOUNT but overridable by an admin.
+        $seniorityAllowance = 0.0;
+        if ($driver?->joined_at !== null) {
+            $monthEnd = \Illuminate\Support\Carbon::create($year, $month, 1)->endOfMonth();
+            if ($driver->joined_at->diffInMonths($monthEnd) >= self::SENIORITY_ALLOWANCE_MONTHS) {
+                $seniorityAllowance = (float) $driver->seniority_allowance_amount;
+            }
+        }
+
+        $netSalaryPayable = round(
+            max($salary - $advanceDeductionTotal - $carryoverDeductionTotal - $arrearsDeductionTotal, 0) + $seniorityAllowance,
+            2
+        );
 
         // A driver's payroll being marked "paid" is a snapshot taken at
         // finalize-time — it does not shrink if the driver keeps taking
@@ -224,6 +252,7 @@ class DriverSalaryCalculator
             'net_before_salary' => $netBeforeSalary,
             'salary_percentage' => self::SALARY_PERCENTAGE,
             'salary' => $salary,
+            'seniority_allowance' => $seniorityAllowance,
             'advance_deduction_total' => $advanceDeductionTotal,
             'carryover_deduction_total' => $carryoverDeductionTotal,
             'arrears_deduction_total' => $arrearsDeductionTotal,
