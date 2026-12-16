@@ -94,6 +94,31 @@ void main() {
     expect(find.text('Rs. 4000.00'), findsOneWidget);
   });
 
+  testWidgets('shows each vehicle card\'s own leasing and maintenance cost totals', (tester) async {
+    final server = FakeServer(
+      dashboard: defaultDashboardJson(vehicleCards: [
+        dashboardVehicleCardJson(
+          id: 1,
+          model: 'ZZZ Prius',
+          full: 10000,
+          our: 7000,
+          leasingInstallmentTotal: 15000,
+          maintenanceCostTotal: 2500,
+          profit: 5000,
+        ),
+      ]),
+    );
+    await _show(tester, server);
+
+    final labels = ['Total Hire Value', 'Our Hire Value', 'Total Commission', 'Credit Hire', 'Expenses', 'Leasing', 'Maintain Cost', 'Monthly Profit'];
+    for (final label in labels) {
+      expect(find.text(label), findsWidgets, reason: label);
+    }
+    expect(find.text('Rs. 15000.00'), findsOneWidget);
+    expect(find.text('Rs. 2500.00'), findsOneWidget);
+    expect(find.text('Rs. 5000.00'), findsOneWidget);
+  });
+
   testWidgets('shows nothing extra when there are no vehicles', (tester) async {
     await _show(tester, FakeServer(dashboard: defaultDashboardJson()));
 

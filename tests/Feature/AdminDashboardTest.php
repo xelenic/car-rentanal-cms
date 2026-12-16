@@ -174,6 +174,29 @@ describe('Vehicle Cards', function () {
         $response->assertSeeInOrder(['ZZZ Axio', 'Rs. 1,500.00']);
     });
 
+    it('shows each vehicle\'s own leasing installment and maintenance cost totals', function () {
+        dashboardAdmin();
+        $prius = dashboardVehicle(['model' => 'ZZZ Prius']);
+        $leasing = \App\Models\VehicleLeasing::create([
+            'vehicle_id' => $prius->id, 'type' => 'leasing', 'company' => 'ZZZ Finance',
+            'loan_amount' => 1000000, 'monthly_installment' => 15000, 'balance_remaining' => 1000000,
+            'start_date' => '2026-01-01', 'status' => 'active',
+        ]);
+        $leasing->settlements()->create(['year' => 2026, 'month' => 9, 'amount' => 15000]);
+        $driver = dashboardDriver();
+        $prius->maintenanceRecords()->create([
+            'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 3000, 'mileage' => 1000,
+            'bill_path' => 'vehicle-maintenance/bill.jpg',
+        ]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSee('Leasing');
+        $response->assertSee('Maintain Cost');
+        $response->assertSeeInOrder(['ZZZ Prius', 'Rs. 15,000.00']);
+        $response->assertSeeInOrder(['ZZZ Prius', 'Rs. 3,000.00']);
+    });
+
     it('is hidden without the vehicles.view permission, even with drivers.view', function () {
         dashboardAdmin(['drivers.view']);
         dashboardVehicle();

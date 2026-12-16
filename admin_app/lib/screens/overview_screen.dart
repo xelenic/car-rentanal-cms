@@ -317,8 +317,8 @@ class _DeltaLabel extends StatelessWidget {
   }
 }
 
-/// One vehicle's seven-figure breakdown — a compact 3-column grid under its
-/// name and condition, mirroring the web dashboard's own Vehicle Cards.
+/// One vehicle's own stat cards for the month — the same card style as the
+/// top summary grid, under its name and condition.
 class _VehicleCardTile extends StatelessWidget {
   final DashboardVehicleCard card;
 
@@ -327,13 +327,62 @@ class _VehicleCardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = [
-      ('Hire Value', card.hireFullValueTotal, Icons.receipt_long_outlined),
-      ('Our Hire Value', card.ourHireValueTotal, Icons.account_balance_outlined),
-      ('Commission', card.commissionTotal, Icons.percent_rounded),
-      ('Expenses', card.expensesTotal, Icons.account_balance_wallet_outlined),
-      ('Salary', card.salaryTotal, Icons.payments_outlined),
-      ('Profit', card.profitTotal, Icons.trending_up_rounded),
-      ('Credit Hires', card.creditHireValueTotal, Icons.credit_card_outlined),
+      _StatCardData(
+        icon: Icons.receipt_long_outlined,
+        label: 'Total Hire Value',
+        value: card.hireFullValueTotal,
+        delta: null,
+        color: const Color(0xFFB3810A),
+      ),
+      _StatCardData(
+        icon: Icons.account_balance_outlined,
+        label: 'Our Hire Value',
+        value: card.ourHireValueTotal,
+        delta: null,
+        color: const Color(0xFF2A78D6),
+      ),
+      _StatCardData(
+        icon: Icons.percent_rounded,
+        label: 'Total Commission',
+        value: card.commissionTotal,
+        delta: null,
+        color: const Color(0xFF158F66),
+      ),
+      _StatCardData(
+        icon: Icons.credit_card_outlined,
+        label: 'Credit Hire',
+        value: card.creditHireValueTotal,
+        delta: null,
+        color: const Color(0xFF6E5ADB),
+      ),
+      _StatCardData(
+        icon: Icons.account_balance_wallet_outlined,
+        label: 'Expenses',
+        value: card.expensesTotal,
+        delta: null,
+        color: AppColors.danger,
+      ),
+      _StatCardData(
+        icon: Icons.directions_car_filled_rounded,
+        label: 'Leasing',
+        value: card.leasingInstallmentTotal,
+        delta: null,
+        color: const Color(0xFF0E9594),
+      ),
+      _StatCardData(
+        icon: Icons.build_circle_outlined,
+        label: 'Maintain Cost',
+        value: card.maintenanceCostTotal,
+        delta: null,
+        color: const Color(0xFF946200),
+      ),
+      _StatCardData(
+        icon: Icons.trending_up_rounded,
+        label: 'Monthly Profit',
+        value: card.profitTotal,
+        delta: null,
+        color: const Color(0xFFC2477A),
+      ),
     ];
 
     return Container(
@@ -358,41 +407,18 @@ class _VehicleCardTile extends StatelessWidget {
               Pill(label: card.condition, color: AppColors.primary),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: metrics.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 1.5,
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.35,
             ),
-            itemBuilder: (context, index) {
-              final (label, value, icon) = metrics[index];
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(icon, size: 13, color: AppColors.textMuted),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: TextStyle(color: AppColors.textMuted, fontSize: 9.5)),
-                        Text(
-                          'Rs. ${value.toStringAsFixed(2)}',
-                          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700, fontSize: 11.5),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
+            itemBuilder: (context, index) => _StatCard(data: metrics[index]),
           ),
         ],
       ),

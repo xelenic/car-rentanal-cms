@@ -16,6 +16,8 @@ class DashboardVehicleCard {
     required this.commissionTotal,
     required this.expensesTotal,
     required this.salaryTotal,
+    required this.leasingInstallmentTotal,
+    required this.maintenanceCostTotal,
     required this.profitTotal,
     required this.creditHireValueTotal,
   });
@@ -28,6 +30,16 @@ class DashboardVehicleCard {
   final double commissionTotal;
   final double expensesTotal;
   final double salaryTotal;
+
+  /// This vehicle's own leasing/loan settlements paid this month (see
+  /// VehicleLeasingSettlement) — a real cash outflow, separate from the
+  /// ad-hoc maintenance cost log below.
+  final double leasingInstallmentTotal;
+
+  /// This vehicle's service/repair/parts/revenue-license/insurance costs
+  /// logged this month (see VehicleMaintenanceRecord).
+  final double maintenanceCostTotal;
+
   final double profitTotal;
 
   /// Full value of this vehicle's hires paid on credit — cash still owed to
@@ -44,6 +56,8 @@ class DashboardVehicleCard {
       commissionTotal: _number(json['commission_total']),
       expensesTotal: _number(json['expenses_total']),
       salaryTotal: _number(json['salary_total']),
+      leasingInstallmentTotal: _number(json['leasing_installment_total']),
+      maintenanceCostTotal: _number(json['maintenance_cost_total']),
       profitTotal: _number(json['profit_total']),
       creditHireValueTotal: _number(json['credit_hire_value_total']),
     );

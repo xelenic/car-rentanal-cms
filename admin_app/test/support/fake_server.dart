@@ -1684,6 +1684,8 @@ Map<String, dynamic> dashboardVehicleCardJson({
   num our = 0,
   num expenses = 0,
   num salary = 0,
+  num leasingInstallmentTotal = 0,
+  num maintenanceCostTotal = 0,
   num? profit,
   num creditHireValueTotal = 0,
 }) =>
@@ -1696,7 +1698,9 @@ Map<String, dynamic> dashboardVehicleCardJson({
       'commission_total': full - our,
       'expenses_total': expenses,
       'salary_total': salary,
-      'profit_total': profit ?? (our - expenses - salary),
+      'leasing_installment_total': leasingInstallmentTotal,
+      'maintenance_cost_total': maintenanceCostTotal,
+      'profit_total': profit ?? (our - expenses - salary - leasingInstallmentTotal - maintenanceCostTotal),
       'credit_hire_value_total': creditHireValueTotal,
     };
 

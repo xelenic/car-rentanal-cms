@@ -434,13 +434,14 @@
         @can('vehicles.view')
             @php
                 $vehicleMetricList = fn ($vc) => [
-                    ['label' => 'Hire Value', 'value' => $vc['hire_full_value_total'], 'icon' => 'cash-coin'],
+                    ['label' => 'Total Hire Value', 'value' => $vc['hire_full_value_total'], 'icon' => 'cash-coin'],
                     ['label' => 'Our Hire Value', 'value' => $vc['our_hire_value_total'], 'icon' => 'cash-stack'],
-                    ['label' => 'Commission', 'value' => $vc['commission_total'], 'icon' => 'piggy-bank'],
+                    ['label' => 'Total Commission', 'value' => $vc['commission_total'], 'icon' => 'piggy-bank'],
+                    ['label' => 'Credit Hire', 'value' => $vc['credit_hire_value_total'], 'icon' => 'credit-card'],
                     ['label' => 'Expenses', 'value' => $vc['expenses_total'], 'icon' => 'receipt'],
-                    ['label' => 'Salary', 'value' => $vc['salary_total'], 'icon' => 'wallet2'],
-                    ['label' => 'Profit', 'value' => $vc['profit_total'], 'icon' => 'graph-up-arrow'],
-                    ['label' => 'Credit Hires', 'value' => $vc['credit_hire_value_total'], 'icon' => 'credit-card'],
+                    ['label' => 'Leasing', 'value' => $vc['leasing_installment_total'], 'icon' => 'car-front'],
+                    ['label' => 'Maintain Cost', 'value' => $vc['maintenance_cost_total'], 'icon' => 'tools'],
+                    ['label' => 'Monthly Profit', 'value' => $vc['profit_total'], 'icon' => 'graph-up-arrow'],
                 ];
             @endphp
 

@@ -83,6 +83,8 @@ class DashboardController extends Controller
                 'commission_total' => round($data['hire_full_value_total'] - $data['our_hire_value_total'], 2),
                 'expenses_total' => $data['expenses_total'],
                 'salary_total' => $data['salary'],
+                'leasing_installment_total' => $leasingInstallmentTotal,
+                'maintenance_cost_total' => $repairCostTotal,
                 'profit_total' => ProfitCalculator::profitFrom($data, $leasingInstallmentTotal, $repairCostTotal),
                 'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
             ];

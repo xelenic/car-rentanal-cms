@@ -144,6 +144,31 @@ it('includes each vehicle card\'s own credit hire total', function () {
     expect($card['credit_hire_value_total'])->toEqual(10000);
 });
 
+it('includes each vehicle card\'s own leasing installment and maintenance cost totals', function () {
+    apiDashboardAdmin();
+    $prius = apiDashboardVehicle(['model' => 'ZZZ Prius']);
+    $leasing = \App\Models\VehicleLeasing::create([
+        'vehicle_id' => $prius->id, 'type' => 'leasing', 'company' => 'ZZZ Finance',
+        'loan_amount' => 1000000, 'monthly_installment' => 15000, 'balance_remaining' => 1000000,
+        'start_date' => '2026-01-01', 'status' => 'active',
+    ]);
+    $leasing->settlements()->create(['year' => 2026, 'month' => 9, 'amount' => 15000]);
+    $driver = \App\Models\Driver::create([
+        'name' => 'ZZZ Test Driver', 'license' => 'ZZZ-LIC-001', 'contact_number' => '0770000001',
+        'email' => 'zzz.driver@example.test', 'password' => 'irrelevant-hashed-value',
+    ]);
+    $prius->maintenanceRecords()->create([
+        'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 3000, 'mileage' => 1000,
+        'bill_path' => 'vehicle-maintenance/bill.jpg',
+    ]);
+
+    $response = $this->getJson('/api/admin/dashboard');
+
+    $card = collect($response->json('vehicle_cards'))->firstWhere('id', $prius->id);
+    expect($card['leasing_installment_total'])->toEqual(15000);
+    expect($card['maintenance_cost_total'])->toEqual(3000);
+});
+
 it('shows a vehicle card with all-zero figures when it has no hires this month', function () {
     apiDashboardAdmin();
     $idle = apiDashboardVehicle(['model' => 'ZZZ Idle']);
