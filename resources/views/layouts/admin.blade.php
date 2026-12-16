@@ -413,7 +413,7 @@
                 <ul class="sidebar-nav">
                     @can('vehicles.view')
                         @php
-                            $vehicleGroupActive = request()->routeIs(['admin.vehicles.*', 'admin.vehicle-revenue.*', 'admin.repairs.*', 'admin.leasing.*']);
+                            $vehicleGroupActive = request()->routeIs(['admin.vehicles.*', 'admin.vehicle-revenue.*', 'admin.repairs.*', 'admin.insurance.*', 'admin.leasing.*']);
                         @endphp
                         <li>
                             <a class="nav-link nav-link-parent {{ $vehicleGroupActive ? 'active-group' : '' }}" href="#sidebar-vehicle-group"
@@ -436,6 +436,11 @@
                                     <li>
                                         <a class="nav-link {{ request()->routeIs('admin.repairs.*') ? 'active' : '' }}" href="{{ route('admin.repairs.index') }}">
                                             <i class="bi bi-tools"></i> Repairs
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="nav-link {{ request()->routeIs('admin.insurance.*') ? 'active' : '' }}" href="{{ route('admin.insurance.index') }}">
+                                            <i class="bi bi-shield-check"></i> Insurance
                                         </a>
                                     </li>
                                     <li>

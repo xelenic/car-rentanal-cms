@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SalaryAdvanceController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VehicleController;
+use App\Http\Controllers\Admin\VehicleInsuranceController;
 use App\Http\Controllers\Admin\VehicleLeasingController;
 use App\Http\Controllers\Admin\VehicleLeasingSettlementController;
 use App\Http\Controllers\Admin\VehicleMaintenanceController;
@@ -48,6 +49,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'sync-period'])->gro
     Route::get('repairs', [VehicleMaintenanceController::class, 'index'])->name('repairs.index');
     Route::post('repairs', [VehicleMaintenanceController::class, 'store'])->name('repairs.store');
     Route::delete('repairs/{vehicleMaintenanceRecord}', [VehicleMaintenanceController::class, 'destroy'])->name('repairs.destroy');
+    Route::get('insurance', [VehicleInsuranceController::class, 'index'])->name('insurance.index');
+    Route::post('insurance', [VehicleInsuranceController::class, 'store'])->name('insurance.store');
+    Route::delete('insurance/{vehicleMaintenanceRecord}', [VehicleInsuranceController::class, 'destroy'])->name('insurance.destroy');
     Route::get('leasing', [VehicleLeasingController::class, 'index'])->name('leasing.index');
     Route::post('leasing', [VehicleLeasingController::class, 'store'])->name('leasing.store');
     Route::put('leasing/{leasing}', [VehicleLeasingController::class, 'update'])->name('leasing.update');
