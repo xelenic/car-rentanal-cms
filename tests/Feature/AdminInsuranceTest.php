@@ -52,11 +52,11 @@ it('lists only insurance records, not other maintenance types', function () {
     $driver = insuranceDriver();
     VehicleMaintenanceRecord::create([
         'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'insurance',
-        'cost' => 25000, 'bill_path' => 'vehicle-maintenance/bill-insurance.jpg',
+        'cost' => 25000, 'recorded_at' => now()->toDateString(), 'bill_path' => 'vehicle-maintenance/bill-insurance.jpg',
     ]);
     VehicleMaintenanceRecord::create([
         'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair',
-        'cost' => 1500, 'bill_path' => 'vehicle-maintenance/bill-repair.jpg',
+        'cost' => 1500, 'recorded_at' => now()->toDateString(), 'bill_path' => 'vehicle-maintenance/bill-repair.jpg',
     ]);
 
     $response = $this->get('/admin/insurance');

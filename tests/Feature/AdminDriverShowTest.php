@@ -382,8 +382,8 @@ describe('exporting the Hires tab as CSV', function () {
         $driver = driverShowDriver();
         $customer = driverShowCustomer('ZZZ Amal');
         $vehicle = driverShowVehicle();
-        // The vehicle maintenance record below is dated by created_at, not a
-        // year/month column — travel there so it lands in September.
+        // The vehicle maintenance record below is dated by recorded_at, not a
+        // year/month column — travel there so "now" lands in September.
         test()->travelTo(Carbon::parse('2026-09-16 12:00:00'));
 
         $cashHire = driverShowHire([
@@ -398,7 +398,8 @@ describe('exporting the Hires tab as CSV', function () {
         ]);
         DriverDepositTransfer::create(['driver_id' => $driver->id, 'year' => 2026, 'month' => 9, 'amount' => 3000, 'slip_path' => 'zzz.jpg']);
         VehicleMaintenanceRecord::create([
-            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 250, 'bill_path' => 'zzz.jpg',
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 250,
+            'recorded_at' => now()->toDateString(), 'bill_path' => 'zzz.jpg',
         ]);
 
         $response = $this->get("/admin/drivers/{$driver->id}/hires/export?year=2026&month=9");

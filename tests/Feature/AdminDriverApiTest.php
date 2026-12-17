@@ -496,10 +496,12 @@ describe('the deposit (Deposit tab)', function () {
         $this->travelTo(Carbon::parse('2026-09-16 12:00:00'));
         HireExpense::create(['driver_id' => $driver->id, 'category' => 'others', 'amount' => 150]);
         \App\Models\VehicleMaintenanceRecord::create([
-            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 300, 'bill_path' => 'zzz-1.jpg',
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 300,
+            'recorded_at' => now()->toDateString(), 'bill_path' => 'zzz-1.jpg',
         ]);
         \App\Models\VehicleMaintenanceRecord::create([
-            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'revenue_license', 'cost' => 50, 'bill_path' => 'zzz-2.jpg',
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'revenue_license', 'cost' => 50,
+            'recorded_at' => now()->toDateString(), 'bill_path' => 'zzz-2.jpg',
         ]);
 
         $response = $this->getJson("/api/admin/drivers/{$driver->id}/deposit?year=2026&month=9")->assertOk();
@@ -525,11 +527,13 @@ describe('the deposit (Deposit tab)', function () {
 
         $this->travelTo(Carbon::parse('2026-09-16 12:00:00'));
         \App\Models\VehicleMaintenanceRecord::create([
-            'vehicle_id' => $vehicle->id, 'driver_id' => $someoneElse->id, 'type' => 'repair', 'cost' => 999, 'bill_path' => 'zzz-3.jpg',
+            'vehicle_id' => $vehicle->id, 'driver_id' => $someoneElse->id, 'type' => 'repair', 'cost' => 999,
+            'recorded_at' => '2026-09-16', 'bill_path' => 'zzz-3.jpg',
         ]);
         $this->travelTo(Carbon::parse('2026-08-16 12:00:00'));
         \App\Models\VehicleMaintenanceRecord::create([
-            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 999, 'bill_path' => 'zzz-4.jpg',
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 999,
+            'recorded_at' => '2026-08-16', 'bill_path' => 'zzz-4.jpg',
         ]);
         $this->travelTo(Carbon::parse('2026-09-16 12:00:00'));
 

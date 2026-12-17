@@ -104,7 +104,7 @@
                                 <span class="d-inline-block text-truncate" style="max-width: 260px;">{{ $record->description ?: '—' }}</span>
                             </td>
                             <td class="text-muted">{{ $record->driver->name ?? '—' }}</td>
-                            <td class="text-muted" style="font-size: .8rem;">{{ $record->created_at->format('M j, Y') }}</td>
+                            <td class="text-muted" style="font-size: .8rem;">{{ $record->recorded_at?->format('M j, Y') ?? $record->created_at->format('M j, Y') }}</td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
                                     @if ($record->bill_url)

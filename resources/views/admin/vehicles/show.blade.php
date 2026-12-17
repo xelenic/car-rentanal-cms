@@ -184,7 +184,7 @@
                 <tbody>
                     @forelse ($maintenanceRecords as $record)
                         <tr>
-                            <td class="text-muted" style="font-size: .8rem;">{{ $record->created_at->format('M j, Y') }}</td>
+                            <td class="text-muted" style="font-size: .8rem;">{{ $record->recorded_at?->format('M j, Y') ?? $record->created_at->format('M j, Y') }}</td>
                             <td>{{ $record->type_label }}</td>
                             <td class="text-muted" style="font-size: .8rem;">{{ $record->driver->name ?? '—' }}</td>
                             <td class="text-muted" style="font-size: .8rem;">{{ $record->mileage ? number_format($record->mileage).' km' : '—' }}</td>

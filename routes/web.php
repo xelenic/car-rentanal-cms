@@ -48,6 +48,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'sync-period'])->gro
     Route::get('vehicle-revenue', [VehicleRevenueController::class, 'index'])->name('vehicle-revenue.index');
     Route::get('repairs', [VehicleMaintenanceController::class, 'index'])->name('repairs.index');
     Route::post('repairs', [VehicleMaintenanceController::class, 'store'])->name('repairs.store');
+    Route::put('repairs/{vehicleMaintenanceRecord}', [VehicleMaintenanceController::class, 'update'])->name('repairs.update');
     Route::delete('repairs/{vehicleMaintenanceRecord}', [VehicleMaintenanceController::class, 'destroy'])->name('repairs.destroy');
     Route::get('insurance', [VehicleInsuranceController::class, 'index'])->name('insurance.index');
     Route::post('insurance', [VehicleInsuranceController::class, 'store'])->name('insurance.store');

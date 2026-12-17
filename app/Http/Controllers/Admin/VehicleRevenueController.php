@@ -64,8 +64,8 @@ class VehicleRevenueController extends Controller implements HasMiddleware
         // actually earned that month, not a running repair history.
         $maintenanceTotalsByVehicle = VehicleMaintenanceRecord::query()
             ->whereIn('vehicle_id', $vehicleIds)
-            ->whereYear('created_at', $selectedYear)
-            ->whereMonth('created_at', $selectedMonth)
+            ->whereYear('recorded_at', $selectedYear)
+            ->whereMonth('recorded_at', $selectedMonth)
             ->get(['vehicle_id', 'cost'])
             ->groupBy('vehicle_id')
             ->map(fn ($group) => round((float) $group->sum('cost'), 2));

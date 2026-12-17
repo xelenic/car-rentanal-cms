@@ -124,7 +124,7 @@
                                 <span class="d-inline-block text-truncate" style="max-width: 220px;">{{ $record->description ?: '—' }}</span>
                             </td>
                             <td class="text-muted">{{ $record->driver->name ?? '—' }}</td>
-                            <td class="text-muted" style="font-size: .8rem;">{{ $record->created_at->format('M j, Y') }}</td>
+                            <td class="text-muted" style="font-size: .8rem;">{{ $record->recorded_at?->format('M j, Y') ?? $record->created_at->format('M j, Y') }}</td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
                                     @if ($record->bill_url)
@@ -132,6 +132,11 @@
                                             <i class="bi bi-receipt"></i>
                                         </a>
                                     @endif
+                                    @can('vehicles.update')
+                                        <button type="button" class="btn btn-sm btn-light border btn-icon" data-bs-toggle="modal" data-bs-target="#modal-edit-{{ $record->id }}" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                    @endcan
                                     @can('vehicles.delete')
                                         <form method="POST" action="{{ route('admin.repairs.destroy', $record) }}" onsubmit="return confirm('Delete this repair record?');">
                                             @csrf
@@ -167,88 +172,39 @@
         <x-modal id="modal-create" title="New Repair">
             <form id="form-create-repair" method="POST" action="{{ route('admin.repairs.store') }}" enctype="multipart/form-data">
                 @csrf
-                <input type="hidden" name="form_id" value="create">
-                <div class="row g-2">
-                    <div class="col-md-6">
-                        <label class="form-label">Vehicle</label>
-                        <select name="vehicle_id" class="form-select @error('vehicle_id') is-invalid @enderror" required>
-                            <option value="">Select vehicle</option>
-                            @foreach ($vehicles as $vehicle)
-                                <option value="{{ $vehicle->id }}" {{ (string) old('vehicle_id') === (string) $vehicle->id ? 'selected' : '' }}>{{ $vehicle->model }}</option>
-                            @endforeach
-                        </select>
-                        @error('vehicle_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Driver</label>
-                        <select name="driver_id" class="form-select @error('driver_id') is-invalid @enderror" required>
-                            <option value="">Select driver</option>
-                            @foreach ($drivers as $driver)
-                                <option value="{{ $driver->id }}" {{ (string) old('driver_id') === (string) $driver->id ? 'selected' : '' }}>{{ $driver->name }}</option>
-                            @endforeach
-                        </select>
-                        @error('driver_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Type</label>
-                        <select id="repair-create-type" name="type" class="form-select @error('type') is-invalid @enderror" required>
-                            <option value="">Select type</option>
-                            @foreach ($types as $key => $label)
-                                <option value="{{ $key }}" {{ old('type') === $key ? 'selected' : '' }}>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        @error('type')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="col-md-6" id="repair-create-mileage-field">
-                        <label class="form-label">Mileage (km)</label>
-                        <input type="number" min="0" name="mileage" value="{{ old('mileage') }}" class="form-control @error('mileage') is-invalid @enderror" placeholder="Vehicle Service or Repair only">
-                        @error('mileage')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Cost</label>
-                        <input type="number" min="0" step="0.01" name="cost" value="{{ old('cost') }}" class="form-control @error('cost') is-invalid @enderror" placeholder="e.g. 5000.00" required>
-                        @error('cost')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Bill / Receipt Photo</label>
-                        <input type="file" name="bill" accept="image/*" class="form-control @error('bill') is-invalid @enderror" required>
-                        @error('bill')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">Description</label>
-                        <textarea name="description" rows="2" class="form-control @error('description') is-invalid @enderror" placeholder="Optional details...">{{ old('description') }}</textarea>
-                        @error('description')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
+                @include('admin.repairs._form', ['record' => null, 'idPrefix' => 'create'])
             </form>
             <x-slot:footer>
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" form="form-create-repair" class="btn btn-primary">Add Repair</button>
             </x-slot:footer>
         </x-modal>
+    @endcan
 
-        @push('scripts')
-            <script>
-                // Mileage only means anything for a Vehicle Service or Vehicle
-                // Repair entry — hide it otherwise so it's clear it won't be saved.
-                (function () {
-                    var typeSelect = document.getElementById('repair-create-type');
-                    var mileageField = document.getElementById('repair-create-mileage-field');
-                    if (!typeSelect || !mileageField) return;
+    @can('vehicles.update')
+        @foreach ($records as $record)
+            <x-modal id="modal-edit-{{ $record->id }}" title="Edit Repair Record">
+                <form id="form-edit-repair-{{ $record->id }}" method="POST" action="{{ route('admin.repairs.update', $record) }}" enctype="multipart/form-data">
+                    @csrf
+                    @method('PUT')
+                    @include('admin.repairs._form', ['record' => $record, 'idPrefix' => 'edit-'.$record->id])
+                </form>
+                <x-slot:footer>
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" form="form-edit-repair-{{ $record->id }}" class="btn btn-primary">Update Repair</button>
+                </x-slot:footer>
+            </x-modal>
+        @endforeach
+    @endcan
+
+    @push('scripts')
+        <script>
+            // Mileage only means anything for a Vehicle Service or Vehicle
+            // Repair entry — hide it otherwise so it's clear it won't be saved.
+            (function () {
+                document.querySelectorAll('[data-repair-type-select]').forEach(function (typeSelect) {
+                    var mileageField = typeSelect.closest('form')?.querySelector('[data-repair-mileage-field]');
+                    if (!mileageField) return;
 
                     function syncMileageField() {
                         mileageField.style.display = ['service', 'repair'].includes(typeSelect.value) ? '' : 'none';
@@ -256,8 +212,8 @@
 
                     typeSelect.addEventListener('change', syncMileageField);
                     syncMileageField();
-                })();
-            </script>
-        @endpush
-    @endcan
+                });
+            })();
+        </script>
+    @endpush
 @endsection

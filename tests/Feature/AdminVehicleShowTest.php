@@ -98,11 +98,13 @@ describe('the summary cards', function () {
 
         test()->travelTo(Carbon::parse('2026-09-16 12:00:00'));
         VehicleMaintenanceRecord::create([
-            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 400, 'bill_path' => 'zzz-1.jpg',
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 400,
+            'recorded_at' => '2026-09-16', 'bill_path' => 'zzz-1.jpg',
         ]);
         test()->travelTo(Carbon::parse('2026-08-16 12:00:00'));
         VehicleMaintenanceRecord::create([
-            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 9999, 'bill_path' => 'zzz-2.jpg',
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 9999,
+            'recorded_at' => '2026-08-16', 'bill_path' => 'zzz-2.jpg',
         ]);
 
         $response = $this->get('/admin/vehicles/'.$vehicle->id.'?year=2026&month=9');

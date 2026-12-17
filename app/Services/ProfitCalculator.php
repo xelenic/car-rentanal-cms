@@ -55,15 +55,15 @@ class ProfitCalculator
     }
 
     /**
-     * Vehicle service/repair/parts/revenue-license costs actually logged in
-     * the given month (see VehicleMaintenanceController) — a real cash
-     * cost, not a category that reduces driver salary.
+     * Vehicle service/repair/parts/revenue-license costs dated in the given
+     * month (see VehicleMaintenanceController) — a real cash cost, not a
+     * category that reduces driver salary.
      */
     public static function repairCostTotalFor(int $year, int $month): float
     {
         return round((float) VehicleMaintenanceRecord::query()
-            ->whereYear('created_at', $year)
-            ->whereMonth('created_at', $month)
+            ->whereYear('recorded_at', $year)
+            ->whereMonth('recorded_at', $month)
             ->sum('cost'), 2);
     }
 
@@ -89,8 +89,8 @@ class ProfitCalculator
     public static function repairCostTotalForVehicle(Vehicle $vehicle, int $year, int $month): float
     {
         return round((float) $vehicle->maintenanceRecords()
-            ->whereYear('created_at', $year)
-            ->whereMonth('created_at', $month)
+            ->whereYear('recorded_at', $year)
+            ->whereMonth('recorded_at', $month)
             ->sum('cost'), 2);
     }
 

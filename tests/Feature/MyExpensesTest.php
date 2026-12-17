@@ -309,7 +309,7 @@ describe('my profit', function () {
             'user_id' => User::factory()->create()->id, 'name' => 'ZZZ Driver', 'license' => 'B1', 'contact_number' => '077',
             'email' => 'zzz-driver@example.test', 'password' => 'secret-pass',
         ]);
-        VehicleMaintenanceRecord::create(['vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 500, 'bill_path' => 'x.jpg']);
+        VehicleMaintenanceRecord::create(['vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 500, 'recorded_at' => now()->toDateString(), 'bill_path' => 'x.jpg']);
         $leasing = VehicleLeasing::create([
             'vehicle_id' => $vehicle->id, 'company' => 'ZZZ Finance', 'loan_amount' => 100000, 'monthly_installment' => 1000,
             'balance_remaining' => 99000, 'start_date' => '2026-01-01',

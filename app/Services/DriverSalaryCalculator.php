@@ -12,6 +12,7 @@ use App\Models\SalaryAdvanceDeduction;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenanceRecord;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 /**
  * Shared driver monthly salary calculation, used by both the driver app's
@@ -128,8 +129,8 @@ class DriverSalaryCalculator
         );
 
         $vehicleMaintenanceQuery = VehicleMaintenanceRecord::query()
-            ->whereYear('created_at', $year)
-            ->whereMonth('created_at', $month);
+            ->whereYear('recorded_at', $year)
+            ->whereMonth('recorded_at', $month);
 
         if ($driverId !== null) {
             $vehicleMaintenanceQuery->where('driver_id', $driverId);
@@ -185,7 +186,7 @@ class DriverSalaryCalculator
         // to SENIORITY_ALLOWANCE_AMOUNT but overridable by an admin.
         $seniorityAllowance = 0.0;
         if ($driver?->joined_at !== null) {
-            $monthEnd = \Illuminate\Support\Carbon::create($year, $month, 1)->endOfMonth();
+            $monthEnd = Carbon::create($year, $month, 1)->endOfMonth();
             if ($driver->joined_at->diffInMonths($monthEnd) >= self::SENIORITY_ALLOWANCE_MONTHS) {
                 $seniorityAllowance = (float) $driver->seniority_allowance_amount;
             }

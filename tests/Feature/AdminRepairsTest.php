@@ -4,6 +4,7 @@ use App\Models\Driver;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenanceRecord;
+use App\Services\ProfitCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -178,5 +179,155 @@ describe('adding a repair record from the admin panel', function () {
         ]);
 
         $response->assertSessionHasErrors(['vehicle_id', 'driver_id', 'type', 'cost']);
+    });
+
+    it('saves the given date, defaulting to today when none is given', function () {
+        repairsAdmin(['vehicles.view', 'vehicles.create']);
+        $vehicle = repairsVehicle();
+        $driver = repairsDriver();
+        Storage::fake('public');
+
+        $this->post('/admin/repairs', [
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $driver->id,
+            'type' => 'repair',
+            'mileage' => 1000,
+            'cost' => 1500,
+            'date' => '2026-05-10',
+            'bill' => UploadedFile::fake()->image('bill.jpg'),
+        ]);
+        expect(VehicleMaintenanceRecord::first()->recorded_at->toDateString())->toBe('2026-05-10');
+
+        $this->post('/admin/repairs', [
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $driver->id,
+            'type' => 'repair',
+            'mileage' => 1000,
+            'cost' => 1500,
+            'bill' => UploadedFile::fake()->image('bill2.jpg'),
+        ]);
+        expect(VehicleMaintenanceRecord::latest('id')->first()->recorded_at->toDateString())->toBe(now()->toDateString());
+    });
+});
+
+describe('editing a repair record from the admin panel', function () {
+    it('shows the Edit button and form to someone with vehicles.update, hidden otherwise', function () {
+        repairsAdmin(['vehicles.view', 'vehicles.update']);
+        $vehicle = repairsVehicle();
+        $driver = repairsDriver();
+        $record = VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair',
+            'cost' => 1500, 'recorded_at' => '2026-05-10', 'bill_path' => 'x.jpg',
+        ]);
+
+        $this->get('/admin/repairs')->assertSee('modal-edit-'.$record->id, false);
+
+        repairsAdmin(['vehicles.view']);
+        $this->get('/admin/repairs')->assertDontSee('modal-edit-'.$record->id, false);
+    });
+
+    it('is forbidden to someone without vehicles.update', function () {
+        repairsAdmin(['vehicles.view']);
+        $vehicle = repairsVehicle();
+        $driver = repairsDriver();
+        $record = VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair',
+            'cost' => 1500, 'recorded_at' => '2026-05-10', 'bill_path' => 'x.jpg',
+        ]);
+
+        $response = $this->put("/admin/repairs/{$record->id}", [
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $driver->id,
+            'type' => 'repair',
+            'cost' => 1500,
+            'date' => '2026-05-10',
+        ]);
+
+        $response->assertForbidden();
+    });
+
+    it('updates a record\'s fields, including its date, without requiring a new bill photo', function () {
+        repairsAdmin(['vehicles.view', 'vehicles.update']);
+        $vehicle = repairsVehicle();
+        $otherVehicle = repairsVehicle('ZZZ Axio');
+        $driver = repairsDriver();
+        Storage::fake('public');
+        $originalBillPath = UploadedFile::fake()->image('original.jpg')->store('vehicle-maintenance/'.$driver->id, 'public');
+        $record = VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair',
+            'mileage' => 1000, 'cost' => 1500, 'recorded_at' => '2026-05-10', 'bill_path' => $originalBillPath,
+        ]);
+
+        $response = $this->put("/admin/repairs/{$record->id}", [
+            'vehicle_id' => $otherVehicle->id,
+            'driver_id' => $driver->id,
+            'type' => 'parts',
+            'cost' => 2500,
+            'description' => 'ZZZ Updated description',
+            'date' => '2026-06-20',
+        ]);
+
+        $response->assertRedirect('/admin/repairs');
+        $record->refresh();
+        expect($record->vehicle_id)->toBe($otherVehicle->id);
+        expect($record->type)->toBe('parts');
+        expect((float) $record->cost)->toBe(2500.0);
+        expect($record->mileage)->toBeNull();
+        expect($record->description)->toBe('ZZZ Updated description');
+        expect($record->recorded_at->toDateString())->toBe('2026-06-20');
+        expect($record->bill_path)->toBe($originalBillPath);
+        Storage::disk('public')->assertExists($originalBillPath);
+    });
+
+    it('replaces the bill photo and deletes the old one when a new bill is uploaded', function () {
+        repairsAdmin(['vehicles.view', 'vehicles.update']);
+        $vehicle = repairsVehicle();
+        $driver = repairsDriver();
+        Storage::fake('public');
+        $oldBillPath = UploadedFile::fake()->image('old.jpg')->store('vehicle-maintenance/'.$driver->id, 'public');
+        $record = VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair',
+            'mileage' => 1000, 'cost' => 1500, 'recorded_at' => '2026-05-10', 'bill_path' => $oldBillPath,
+        ]);
+
+        $this->put("/admin/repairs/{$record->id}", [
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $driver->id,
+            'type' => 'repair',
+            'mileage' => 1000,
+            'cost' => 1500,
+            'date' => '2026-05-10',
+            'bill' => UploadedFile::fake()->image('new.jpg'),
+        ]);
+
+        $record->refresh();
+        Storage::disk('public')->assertMissing($oldBillPath);
+        Storage::disk('public')->assertExists($record->bill_path);
+        expect($record->bill_path)->not->toBe($oldBillPath);
+    });
+
+    it('moves the cost into the new month\'s salary deduction and profit calculation when the date is edited', function () {
+        repairsAdmin(['vehicles.view', 'vehicles.update']);
+        $vehicle = repairsVehicle();
+        $driver = repairsDriver();
+        $record = VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair',
+            'cost' => 777, 'recorded_at' => '2026-09-10', 'bill_path' => 'x.jpg',
+        ]);
+
+        expect(ProfitCalculator::repairCostTotalFor(2026, 9))->toBe(777.0);
+        expect(ProfitCalculator::repairCostTotalFor(2026, 10))->toBe(0.0);
+
+        $this->put("/admin/repairs/{$record->id}", [
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $driver->id,
+            'type' => 'repair',
+            'mileage' => 1000,
+            'cost' => 777,
+            'date' => '2026-10-10',
+        ]);
+
+        expect(ProfitCalculator::repairCostTotalFor(2026, 9))->toBe(0.0);
+        expect(ProfitCalculator::repairCostTotalFor(2026, 10))->toBe(777.0);
     });
 });

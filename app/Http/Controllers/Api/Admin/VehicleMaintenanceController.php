@@ -57,6 +57,7 @@ class VehicleMaintenanceController extends Controller
             'vehicle_id' => $data['vehicle_id'],
             'driver_id' => $data['driver_id'],
             'type' => $data['type'],
+            'recorded_at' => now()->toDateString(),
             'mileage' => in_array($data['type'], ['service', 'repair'], true) ? ($data['mileage'] ?? null) : null,
             'cost' => $data['cost'],
             'description' => $data['description'] ?? null,

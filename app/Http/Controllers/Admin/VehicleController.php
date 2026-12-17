@@ -168,7 +168,7 @@ class VehicleController extends Controller implements HasMiddleware
         )->values();
 
         $periodMaintenanceTotal = round((float) $maintenanceRecords
-            ->filter(fn ($record) => $record->created_at->year === $selectedYear && $record->created_at->month === $selectedMonth)
+            ->filter(fn ($record) => $record->recorded_at?->year === $selectedYear && $record->recorded_at?->month === $selectedMonth)
             ->sum('cost'), 2);
 
         $periodSummary = [

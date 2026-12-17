@@ -159,7 +159,7 @@ it('includes each vehicle card\'s own leasing installment and maintenance cost t
     ]);
     $prius->maintenanceRecords()->create([
         'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 3000, 'mileage' => 1000,
-        'bill_path' => 'vehicle-maintenance/bill.jpg',
+        'recorded_at' => '2026-09-16', 'bill_path' => 'vehicle-maintenance/bill.jpg',
     ]);
 
     $response = $this->getJson('/api/admin/dashboard');

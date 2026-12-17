@@ -244,7 +244,7 @@
                                         <span class="d-inline-block text-truncate" style="max-width: 180px;">{{ $record->description ?: '—' }}</span>
                                     </td>
                                     <td class="text-muted" style="font-size: .82rem;">{{ $record->driver->name ?? '—' }}</td>
-                                    <td class="text-muted" style="font-size: .78rem;">{{ $record->created_at->format('M j, Y') }}</td>
+                                    <td class="text-muted" style="font-size: .78rem;">{{ $record->recorded_at?->format('M j, Y') ?? $record->created_at->format('M j, Y') }}</td>
                                     <td class="text-end">
                                         @if ($record->bill_url)
                                             <a href="{{ $record->bill_url }}" target="_blank" class="btn btn-sm btn-light border btn-icon" title="View Bill">
