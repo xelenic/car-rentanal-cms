@@ -282,73 +282,86 @@
         <div class="d-flex flex-column gap-2">
             <div class="d-flex align-items-center justify-content-between">
                 <span style="font-size: .85rem;">Our Hire Value</span>
-                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSalary['our_hire_value_total'], 2) }}</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($salaryBreakdown['our_hire_value_total'], 2) }}</span>
             </div>
 
             <div class="border-top pt-2">
-                <div class="text-muted mb-1" style="font-size: .78rem;">Less: Expenses (count against salary)</div>
-                @foreach ($periodSalary['expenses_by_category'] as $category => $amount)
-                    @if ($amount > 0)
-                        <div class="d-flex align-items-center justify-content-between ps-2 mb-1">
-                            <span class="text-muted" style="font-size: .8rem;">{{ \App\Models\HireExpense::CATEGORIES[$category] ?? ucfirst($category) }}</span>
-                            <span class="text-danger" style="font-size: .8rem;">-Rs. {{ number_format($amount, 2) }}</span>
-                        </div>
-                    @endif
-                @endforeach
-                <div class="d-flex align-items-center justify-content-between ps-2">
-                    <span class="text-muted fw-semibold" style="font-size: .8rem;">Total</span>
-                    <span class="text-danger fw-semibold" style="font-size: .8rem;">-Rs. {{ number_format($periodSalary['expenses_total'], 2) }}</span>
-                </div>
+                @if ($salaryBreakdown['source'] === 'live')
+                    <div class="text-muted mb-1" style="font-size: .78rem;">Less: Expenses (count against salary)</div>
+                    @foreach ($periodSalary['expenses_by_category'] as $category => $amount)
+                        @if ($amount > 0)
+                            <div class="d-flex align-items-center justify-content-between ps-2 mb-1">
+                                <span class="text-muted" style="font-size: .8rem;">{{ \App\Models\HireExpense::CATEGORIES[$category] ?? ucfirst($category) }}</span>
+                                <span class="text-danger" style="font-size: .8rem;">-Rs. {{ number_format($amount, 2) }}</span>
+                            </div>
+                        @endif
+                    @endforeach
+                    <div class="d-flex align-items-center justify-content-between ps-2">
+                        <span class="text-muted fw-semibold" style="font-size: .8rem;">Total</span>
+                        <span class="text-danger fw-semibold" style="font-size: .8rem;">-Rs. {{ number_format($salaryBreakdown['expenses_total'], 2) }}</span>
+                    </div>
+                @else
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="text-muted" style="font-size: .8rem;">Less: Expenses</span>
+                        <span class="text-danger" style="font-size: .8rem;">-Rs. {{ number_format($salaryBreakdown['expenses_total'], 2) }}</span>
+                    </div>
+                @endif
             </div>
 
             <div class="d-flex align-items-center justify-content-between border-top pt-2">
                 <span class="fw-semibold" style="font-size: .85rem;">Net Before Salary</span>
-                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSalary['net_before_salary'], 2) }}</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($salaryBreakdown['net_before_salary'], 2) }}</span>
             </div>
 
             <div class="d-flex align-items-center justify-content-between">
-                <span style="font-size: .85rem;">&times; {{ $periodSalary['salary_percentage'] }}%</span>
-                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSalary['salary'], 2) }}</span>
+                <span style="font-size: .85rem;">&times; {{ $salaryBreakdown['salary_percentage'] }}%</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($salaryBreakdown['salary'], 2) }}</span>
             </div>
 
-            @if ($periodSalary['seniority_allowance'] > 0)
+            @if ($salaryBreakdown['seniority_allowance'] > 0)
                 <div class="d-flex align-items-center justify-content-between">
                     <span style="font-size: .85rem;">+ Seniority Allowance (12+ months of service)</span>
-                    <span class="text-success" style="font-size: .85rem;">+Rs. {{ number_format($periodSalary['seniority_allowance'], 2) }}</span>
+                    <span class="text-success" style="font-size: .85rem;">+Rs. {{ number_format($salaryBreakdown['seniority_allowance'], 2) }}</span>
                 </div>
             @endif
 
-            @if ($periodSalary['advance_deduction_total'] > 0)
+            @if ($salaryBreakdown['advance_deduction_total'] > 0)
                 <div class="d-flex align-items-center justify-content-between">
                     <span style="font-size: .85rem;">− Salary Advance Deductions</span>
-                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSalary['advance_deduction_total'], 2) }}</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($salaryBreakdown['advance_deduction_total'], 2) }}</span>
                 </div>
             @endif
 
-            @if ($periodSalary['carryover_deduction_total'] > 0)
+            @if ($salaryBreakdown['carryover_deduction_total'] > 0)
                 <div class="d-flex align-items-center justify-content-between">
                     <span style="font-size: .85rem;">− Carried Over From a Previous Month</span>
-                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSalary['carryover_deduction_total'], 2) }}</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($salaryBreakdown['carryover_deduction_total'], 2) }}</span>
                 </div>
             @endif
 
-            @if ($periodSalary['arrears_deduction_total'] > 0)
+            @if ($salaryBreakdown['arrears_deduction_total'] > 0)
                 <div class="d-flex align-items-center justify-content-between">
                     <span style="font-size: .85rem;">− Arrears Loan Deductions</span>
-                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSalary['arrears_deduction_total'], 2) }}</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($salaryBreakdown['arrears_deduction_total'], 2) }}</span>
                 </div>
             @endif
 
             <div class="d-flex align-items-center justify-content-between border-top pt-2 mt-1">
                 <span class="fw-bold">Net Salary Payable</span>
-                <span class="fw-bold text-success" style="font-size: 1.1rem;">Rs. {{ number_format($periodSalary['net_salary_payable'], 2) }}</span>
+                <span class="fw-bold text-success" style="font-size: 1.1rem;">Rs. {{ number_format($salaryBreakdown['net_salary_payable'], 2) }}</span>
             </div>
 
             @if ($periodPayroll)
+                <div class="d-flex align-items-center justify-content-between border-top pt-2 mt-1">
+                    <span class="fw-bold">Final Amount (after deposit balance, arrears loan, and manual adjustment)</span>
+                    <span class="fw-bold {{ (float) $periodPayroll->final_amount < 0 ? 'text-danger' : 'text-success' }}" style="font-size: 1.1rem;">
+                        Rs. {{ number_format($periodPayroll->final_amount, 2) }}
+                    </span>
+                </div>
                 <div class="text-muted mt-1" style="font-size: .72rem;">
-                    This month's payroll has been {{ $periodPayroll->status }} at
-                    <span class="fw-semibold">Rs. {{ number_format($periodPayroll->final_amount, 2) }}</span>{{ $periodPayroll->manual_adjustment != 0 ? ' (including a manual adjustment of Rs. '.number_format($periodPayroll->manual_adjustment, 2).($periodPayroll->adjustment_note ? ': "'.$periodPayroll->adjustment_note.'"' : '').')' : '' }} —
-                    that's the figure the card above actually shows, not the live calculation if it's since moved.
+                    This month's payroll has been {{ $periodPayroll->status }}{{ $periodPayroll->manual_adjustment != 0 ? ' (including a manual adjustment of Rs. '.number_format($periodPayroll->manual_adjustment, 2).($periodPayroll->adjustment_note ? ': "'.$periodPayroll->adjustment_note.'"' : '').')' : '' }} —
+                    these are the locked-in figures the card above and the printed salary slip both show, not a live
+                    recalculation, even if this driver's hires or expenses have since changed.
                 </div>
             @else
                 <div class="text-muted mt-1" style="font-size: .72rem;">

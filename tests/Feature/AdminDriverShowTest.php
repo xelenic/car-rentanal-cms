@@ -296,8 +296,34 @@ describe('the summary cards\' full-calculation modals', function () {
 
         $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=salary');
 
-        $response->assertSee('This month\'s payroll has been finalized at', false);
+        $response->assertSee('Final Amount (after deposit balance, arrears loan, and manual adjustment)');
+        $response->assertSee("this driver's hires or expenses have since changed", false);
         $response->assertSee('manual adjustment of Rs. 50.00');
+    });
+
+    it('breaks down the Driver Salary modal from the frozen payroll snapshot, not a live recalculation, once finalized', function () {
+        driverShowAdmin(['drivers.view', 'payroll.manage']);
+        $driver = driverShowDriver();
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 1500, 'our_hire_value' => 1000]);
+        $this->post("/admin/drivers/{$driver->id}/payroll", ['year' => 2026, 'month' => 9]);
+
+        // Added after the payroll was already finalized — the frozen
+        // breakdown must not include this.
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-12 10:00:00', 'hire_full_value' => 600, 'our_hire_value' => 400]);
+
+        $payroll = DriverPayroll::where('driver_id', $driver->id)->first();
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=salary');
+
+        $response->assertSeeInOrder([
+            'Driver Salary — Full Calculation',
+            'Our Hire Value', 'Rs. 1,000.00',
+            'Less: Expenses', '-Rs. 0.00',
+            'Net Before Salary', 'Rs. 1,000.00',
+            '20%', 'Rs. 200.00',
+            'Net Salary Payable', 'Rs. 200.00',
+            'Final Amount', 'Rs. '.number_format($payroll->final_amount, 2),
+        ]);
     });
 
     it('shows the Driver Deposit Amount modal\'s full chain', function () {

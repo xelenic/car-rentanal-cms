@@ -242,6 +242,42 @@ class DriverController extends Controller implements HasMiddleware
             'credit_hire_pending_total' => round((float) $periodHires->where('payment_type', 'credit')->sum('balance_remaining'), 2),
         ];
 
+        // The Driver Salary card's full-calculation modal: once this period's
+        // payroll has been finalized, its figures are locked in (and that's
+        // what the printed salary slip shows), so the modal must break down
+        // those same frozen numbers rather than $periodSalary's live
+        // recalculation — otherwise hires/expenses/driver changes made after
+        // finalizing would make the modal's breakdown disagree with both its
+        // own total and the slip. Before finalization there's no snapshot
+        // yet, so the live calculation is the only figure there is.
+        $salaryBreakdown = $periodPayroll
+            ? [
+                'source' => 'payroll',
+                'our_hire_value_total' => round((float) $periodPayroll->our_hire_value_total, 2),
+                'expenses_total' => round((float) $periodPayroll->expenses_total, 2),
+                'net_before_salary' => round((float) $periodPayroll->our_hire_value_total - (float) $periodPayroll->expenses_total, 2),
+                'salary_percentage' => $periodSalary['salary_percentage'],
+                'salary' => round((float) $periodPayroll->salary, 2),
+                'seniority_allowance' => round((float) $periodPayroll->seniority_allowance, 2),
+                'advance_deduction_total' => round((float) $periodPayroll->advance_deduction_total, 2),
+                'carryover_deduction_total' => round((float) $periodPayroll->carryover_deduction_total, 2),
+                'arrears_deduction_total' => round((float) $periodPayroll->arrears_deduction_total, 2),
+                'net_salary_payable' => round((float) $periodPayroll->net_before_adjustment, 2),
+            ]
+            : [
+                'source' => 'live',
+                'our_hire_value_total' => $periodSalary['our_hire_value_total'],
+                'expenses_total' => $periodSalary['expenses_total'],
+                'net_before_salary' => $periodSalary['net_before_salary'],
+                'salary_percentage' => $periodSalary['salary_percentage'],
+                'salary' => $periodSalary['salary'],
+                'seniority_allowance' => $periodSalary['seniority_allowance'],
+                'advance_deduction_total' => $periodSalary['advance_deduction_total'],
+                'carryover_deduction_total' => $periodSalary['carryover_deduction_total'],
+                'arrears_deduction_total' => $periodSalary['arrears_deduction_total'],
+                'net_salary_payable' => $periodSalary['net_salary_payable'],
+            ];
+
         $arrearsLoans = DriverArrearsLoan::query()
             ->where('driver_id', $driver->id)
             ->where('source_year', $selectedYear)
@@ -261,6 +297,7 @@ class DriverController extends Controller implements HasMiddleware
             'periodSummary' => $periodSummary,
             'periodSalary' => $periodSalary,
             'periodPayroll' => $periodPayroll,
+            'salaryBreakdown' => $salaryBreakdown,
             'transferredTotal' => $transferredTotal,
             'depositTransfers' => $depositTransfers,
             'arrearsLoans' => $arrearsLoans,
