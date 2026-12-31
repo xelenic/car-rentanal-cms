@@ -48,6 +48,17 @@ class VehicleLeasingController extends Controller implements HasMiddleware
 
         $activeQuery = VehicleLeasing::query()->where('status', 'active');
 
+        // Each summary card's own "full calculation" breakdown, by vehicle —
+        // always every record fleet-wide, same scope (all vs. active-only)
+        // as the card's own total, regardless of the filters above.
+        $byVehicle = fn ($query, string $column) => (clone $query)
+            ->join('vehicles', 'vehicles.id', '=', 'vehicle_leasings.vehicle_id')
+            ->selectRaw("vehicles.model as model, SUM(vehicle_leasings.{$column}) as total")
+            ->groupBy('vehicles.model')
+            ->orderByDesc('total')
+            ->pluck('total', 'model')
+            ->map(fn ($amount) => round((float) $amount, 2));
+
         return view('admin.leasing.index', [
             'leasings' => $leasings,
             'vehicles' => Vehicle::query()->orderBy('model')->get(['id', 'model']),
@@ -63,6 +74,9 @@ class VehicleLeasingController extends Controller implements HasMiddleware
                 'monthly_installment_total' => round((float) (clone $activeQuery)->sum('monthly_installment'), 2),
                 'balance_remaining_total' => round((float) (clone $activeQuery)->sum('balance_remaining'), 2),
             ],
+            'loanAmountByVehicle' => $byVehicle(VehicleLeasing::query(), 'loan_amount'),
+            'monthlyInstallmentByVehicle' => $byVehicle($activeQuery, 'monthly_installment'),
+            'balanceRemainingByVehicle' => $byVehicle($activeQuery, 'balance_remaining'),
         ]);
     }
 

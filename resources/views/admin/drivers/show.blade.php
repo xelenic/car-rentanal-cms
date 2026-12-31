@@ -37,16 +37,19 @@
                 'label' => 'Total Full Hire Value', 'value' => $periodSummary['hire_full_value_total'],
                 'icon' => 'cash-coin', 'bg' => '#fef6e7', 'fg' => '#eda100',
                 'caption' => $periodSummary['hire_count'].' '.\Illuminate\Support\Str::plural('hire', $periodSummary['hire_count']),
+                'modal' => 'modal-driver-full-value',
             ],
             [
                 'label' => 'Our Hire Value', 'value' => $periodSummary['our_hire_value_total'],
                 'icon' => 'building', 'bg' => '#eff6ff', 'fg' => '#2563eb',
                 'caption' => 'Full value less commission',
+                'modal' => 'modal-driver-our-value',
             ],
             [
                 'label' => 'Total Commission', 'value' => $periodSummary['commission_total'],
                 'icon' => 'graph-up-arrow', 'bg' => '#eafbf3', 'fg' => '#1baf7a',
                 'caption' => null,
+                'modal' => 'modal-driver-commission',
             ],
             [
                 'label' => 'Credit Hires', 'value' => $periodSummary['credit_hire_value_total'],
@@ -56,21 +59,25 @@
                     'paid' => 'Paid Rs. '.number_format($periodSummary['credit_hire_paid_total'], 2),
                     'pending' => 'Pending Rs. '.number_format($periodSummary['credit_hire_pending_total'], 2),
                 ],
+                'modal' => 'modal-driver-credit-hires',
             ],
             [
                 'label' => 'Total Expenses', 'value' => $periodSummary['expenses_total'],
                 'icon' => 'receipt', 'bg' => '#fdeee7', 'fg' => '#c95a26',
                 'caption' => $periodSummary['expense_count'].' '.\Illuminate\Support\Str::plural('expense', $periodSummary['expense_count']).' logged',
+                'modal' => 'modal-driver-expenses',
             ],
             [
                 'label' => 'Driver Salary', 'value' => $periodSummary['salary_payable'],
                 'icon' => 'wallet2', 'bg' => '#fdeef3', 'fg' => '#e87ba4',
                 'caption' => ['paid' => 'Paid', 'finalized' => 'Finalized · awaiting payment'][$periodPayroll?->status] ?? 'Not finalized yet',
+                'modal' => 'modal-driver-salary',
             ],
             [
                 'label' => 'Driver Deposit Amount', 'value' => $periodSummary['deposit_amount'],
                 'icon' => 'piggy-bank', 'bg' => '#f3effe', 'fg' => '#7c5cdb',
                 'caption' => 'Cash collected, less expenses',
+                'modal' => 'modal-driver-deposit',
             ],
             [
                 'label' => 'To Be Deposited', 'value' => $periodSummary['to_be_deposited'],
@@ -78,8 +85,19 @@
                 'caption' => $periodSummary['deposit_transferred_total'] > 0
                     ? 'Rs. '.number_format($periodSummary['deposit_transferred_total'], 2).' already transferred'
                     : 'Nothing transferred yet',
+                'modal' => 'modal-driver-to-be-deposited',
             ],
         ];
+
+        // Every expense this driver logged this period, by category — the
+        // Total Expenses card's own full breakdown. Not the same set as
+        // DriverSalaryCalculator's expenses_by_category (which only covers
+        // the 5 categories that count against salary): this one covers
+        // every category, including the ones that count against neither
+        // salary nor deposit.
+        $expensesByCategoryAll = $periodExpenses->groupBy('category')
+            ->map(fn ($group) => round((float) $group->sum('amount'), 2))
+            ->sortBy(fn ($amount, $category) => array_search($category, array_keys(\App\Models\HireExpense::CATEGORIES)));
     @endphp
 
     <div class="d-flex align-items-center gap-1 text-muted mb-1" style="font-size: .8rem;">
@@ -91,13 +109,19 @@
         @foreach ($summaryCards as $card)
             {{-- Four hire figures across, then the four salary/deposit ones. --}}
             <div class="col-6 col-lg-3">
-                <div class="card border-0 h-100">
+                <div class="card border-0 h-100 {{ isset($card['modal']) ? 'driver-stat-card-clickable' : '' }}"
+                    @if (isset($card['modal'])) role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#{{ $card['modal'] }}" @endif>
                     <div class="card-body driver-stat-card-body">
                         <div class="d-flex align-items-center gap-2 mb-1">
                             <div class="stat-icon driver-stat-icon" style="background: {{ $card['bg'] }}; color: {{ $card['fg'] }};">
                                 <i class="bi bi-{{ $card['icon'] }}"></i>
                             </div>
-                            <div class="text-muted driver-stat-label text-truncate">{{ $card['label'] }}</div>
+                            <div class="text-muted driver-stat-label text-truncate">
+                                {{ $card['label'] }}
+                                @isset($card['modal'])
+                                    <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                                @endisset
+                            </div>
                         </div>
                         <div class="driver-stat-value fw-bold {{ $card['value'] < 0 ? 'text-danger' : '' }}">
                             {{ $card['value'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($card['value']), 2) }}
@@ -115,6 +139,299 @@
             </div>
         @endforeach
     </div>
+
+    @push('styles')
+        <style>
+            .driver-stat-card-clickable { cursor: pointer; }
+        </style>
+    @endpush
+
+    <x-modal id="modal-driver-full-value" title="Total Full Hire Value — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Our Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">+ Total Commission</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['commission_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Full Hire Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: .72rem;">
+                The full amount charged to the customer across {{ $periodSummary['hire_count'] }}
+                {{ \Illuminate\Support\Str::plural('hire', $periodSummary['hire_count']) }} this month (cancelled hires earned nothing, so they're left out).
+                Our Hire Value (Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }})
+                + Commission (Rs. {{ number_format($periodSummary['commission_total'], 2) }})
+                = Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }}.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-driver-our-value" title="Our Hire Value — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Full Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">− Total Commission</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSummary['commission_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Our Hire Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: .72rem;">
+                What's recorded internally per hire, net of the company's own commission — this is what feeds the
+                driver's salary calculation below, not the full amount the customer was charged.
+                Total Full Hire Value (Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }})
+                − Commission (Rs. {{ number_format($periodSummary['commission_total'], 2) }})
+                = Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-driver-commission" title="Total Commission — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Full Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">− Our Hire Value</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Commission</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['commission_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: .72rem;">
+                The company's own margin on each hire this month.
+                Total Full Hire Value (Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }})
+                − Our Hire Value (Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }})
+                = Rs. {{ number_format($periodSummary['commission_total'], 2) }}.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-driver-credit-hires" title="Credit Hires — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Paid — settled via a Claim Payment</span>
+                <span class="text-success fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['credit_hire_paid_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">+ Pending — not yet settled</span>
+                <span class="text-danger fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['credit_hire_pending_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Credit Hires</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['credit_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: .72rem;">
+                The full value of this driver's hires paid on credit this month (payment type "credit") — cash the
+                company hasn't collected yet, as opposed to a cash hire which is assumed collected on the spot.
+                Paid (Rs. {{ number_format($periodSummary['credit_hire_paid_total'], 2) }})
+                + Pending (Rs. {{ number_format($periodSummary['credit_hire_pending_total'], 2) }})
+                = Rs. {{ number_format($periodSummary['credit_hire_value_total'], 2) }}.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-driver-expenses" title="Total Expenses — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @foreach ($expensesByCategoryAll as $category => $amount)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ \App\Models\HireExpense::CATEGORIES[$category] ?? ucfirst($category) }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                </div>
+            @endforeach
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Expenses</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['expenses_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: .72rem;">
+                Every expense this driver logged this month ({{ $periodSummary['expense_count'] }}
+                {{ \Illuminate\Support\Str::plural('expense', $periodSummary['expense_count']) }}), across every category, whether tied to a hire
+                or logged on its own. Not every category shown here reduces the same thing: some count against the
+                driver's salary below (see the Driver Salary card), one counts against the deposit instead, and the
+                rest are logged here but don't currently reduce either.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-driver-salary" title="Driver Salary — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Our Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSalary['our_hire_value_total'], 2) }}</span>
+            </div>
+
+            <div class="border-top pt-2">
+                <div class="text-muted mb-1" style="font-size: .78rem;">Less: Expenses (count against salary)</div>
+                @foreach ($periodSalary['expenses_by_category'] as $category => $amount)
+                    @if ($amount > 0)
+                        <div class="d-flex align-items-center justify-content-between ps-2 mb-1">
+                            <span class="text-muted" style="font-size: .8rem;">{{ \App\Models\HireExpense::CATEGORIES[$category] ?? ucfirst($category) }}</span>
+                            <span class="text-danger" style="font-size: .8rem;">-Rs. {{ number_format($amount, 2) }}</span>
+                        </div>
+                    @endif
+                @endforeach
+                <div class="d-flex align-items-center justify-content-between ps-2">
+                    <span class="text-muted fw-semibold" style="font-size: .8rem;">Total</span>
+                    <span class="text-danger fw-semibold" style="font-size: .8rem;">-Rs. {{ number_format($periodSalary['expenses_total'], 2) }}</span>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-semibold" style="font-size: .85rem;">Net Before Salary</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSalary['net_before_salary'], 2) }}</span>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">&times; {{ $periodSalary['salary_percentage'] }}%</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSalary['salary'], 2) }}</span>
+            </div>
+
+            @if ($periodSalary['seniority_allowance'] > 0)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">+ Seniority Allowance (12+ months of service)</span>
+                    <span class="text-success" style="font-size: .85rem;">+Rs. {{ number_format($periodSalary['seniority_allowance'], 2) }}</span>
+                </div>
+            @endif
+
+            @if ($periodSalary['advance_deduction_total'] > 0)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">− Salary Advance Deductions</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSalary['advance_deduction_total'], 2) }}</span>
+                </div>
+            @endif
+
+            @if ($periodSalary['carryover_deduction_total'] > 0)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">− Carried Over From a Previous Month</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSalary['carryover_deduction_total'], 2) }}</span>
+                </div>
+            @endif
+
+            @if ($periodSalary['arrears_deduction_total'] > 0)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">− Arrears Loan Deductions</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSalary['arrears_deduction_total'], 2) }}</span>
+                </div>
+            @endif
+
+            <div class="d-flex align-items-center justify-content-between border-top pt-2 mt-1">
+                <span class="fw-bold">Net Salary Payable</span>
+                <span class="fw-bold text-success" style="font-size: 1.1rem;">Rs. {{ number_format($periodSalary['net_salary_payable'], 2) }}</span>
+            </div>
+
+            @if ($periodPayroll)
+                <div class="text-muted mt-1" style="font-size: .72rem;">
+                    This month's payroll has been {{ $periodPayroll->status }} at
+                    <span class="fw-semibold">Rs. {{ number_format($periodPayroll->final_amount, 2) }}</span>{{ $periodPayroll->manual_adjustment != 0 ? ' (including a manual adjustment of Rs. '.number_format($periodPayroll->manual_adjustment, 2).($periodPayroll->adjustment_note ? ': "'.$periodPayroll->adjustment_note.'"' : '').')' : '' }} —
+                    that's the figure the card above actually shows, not the live calculation if it's since moved.
+                </div>
+            @else
+                <div class="text-muted mt-1" style="font-size: .72rem;">
+                    Not yet finalized — the card shows this live calculation, which will keep moving with this
+                    month's hires and expenses until an admin finalizes payroll.
+                </div>
+            @endif
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-driver-deposit" title="Driver Deposit Amount — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Full Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSalary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">− Credit Hires (not yet collected in cash)</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSalary['hire_full_value_by_payment_type']['credit'] ?? 0, 2) }}</span>
+            </div>
+
+            <div class="border-top pt-2">
+                <div class="text-muted mb-1" style="font-size: .78rem;">Less: Already Paid Out of Pocket by the Driver</div>
+                <div class="d-flex align-items-center justify-content-between ps-2 mb-1">
+                    <span class="text-muted" style="font-size: .8rem;">Salary-deductible expenses</span>
+                    <span class="text-danger" style="font-size: .8rem;">-Rs. {{ number_format($periodSalary['expenses_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between ps-2 mb-1">
+                    <span class="text-muted" style="font-size: .8rem;">Other logged expenses</span>
+                    <span class="text-danger" style="font-size: .8rem;">-Rs. {{ number_format($periodSalary['deposit_only_expense_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between ps-2 mb-1">
+                    <span class="text-muted" style="font-size: .8rem;">Vehicle Maintenance / Revenue License</span>
+                    <span class="text-danger" style="font-size: .8rem;">-Rs. {{ number_format($periodSalary['vehicle_maintenance_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between ps-2">
+                    <span class="text-muted fw-semibold" style="font-size: .8rem;">Total</span>
+                    <span class="text-danger fw-semibold" style="font-size: .8rem;">-Rs. {{ number_format($periodSalary['deposit_deduction_total'], 2) }}</span>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between border-top pt-2 mt-1">
+                <span class="fw-bold">Driver Deposit Amount</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSalary['deposit_amount'], 2) }}</span>
+            </div>
+
+            <div class="text-muted mt-1" style="font-size: .72rem;">
+                Cash the driver is holding that should be handed over to the company: every hire they collected in
+                cash, minus whatever they already spent of their own pocket on fuel, tolls, meals, parking, other
+                costs, or vehicle upkeep this month.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-driver-to-be-deposited" title="To Be Deposited — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Driver Deposit Amount</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['deposit_amount'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">− Already Transferred (bank-slip deposits this month)</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSummary['deposit_transferred_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">To Be Deposited</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['to_be_deposited'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: .72rem;">
+                What's still owed after this month's bank-slip transfers, floored at 0 — a driver who's transferred
+                more than they owed just has nothing left to deposit, rather than a negative balance.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <div class="card border-0 mb-2">
         <div class="card-header fw-semibold" style="font-size: .85rem;">Earnings Trend &middot; last {{ $trend->count() }} months</div>

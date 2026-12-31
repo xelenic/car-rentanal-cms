@@ -96,7 +96,10 @@ describe('the tabs', function () {
         $response = $this->get('/admin/my-expenses')->assertOk();
 
         expect($response->viewData('tab'))->toBe('expenses')->and($response->viewData('incomes'))->toBeNull();
-        $response->assertSee('id="my-expenses-table"', false)->assertDontSee('id="my-income-table"', false)->assertSee('ZZZ Rent')->assertDontSee('ZZZ Shop rent');
+        // "ZZZ Shop rent" still appears regardless of tab — it's listed in
+        // the Other Income card's own full-calculation modal, which sits
+        // above the tabs — but the income table itself is left out.
+        $response->assertSee('id="my-expenses-table"', false)->assertDontSee('id="my-income-table"', false)->assertSee('ZZZ Rent');
     });
 
     it('show the income list on the Other Income tab', function () {

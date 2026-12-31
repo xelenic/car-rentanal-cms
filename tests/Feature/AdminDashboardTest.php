@@ -5,6 +5,7 @@ use App\Models\DriverDepositTransfer;
 use App\Models\Hire;
 use App\Models\HireExpense;
 use App\Models\HirePayment;
+use App\Models\SalaryAdvanceRequest;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleLeasing;
@@ -116,6 +117,127 @@ describe('the seven summary cards', function () {
         $response->assertSee('Rs. 8,000.00');
         $response->assertSee('Paid: Rs. 5,000.00');
         $response->assertSee('Pending: Rs. 3,000.00');
+    });
+});
+
+describe('the summary cards\' full-calculation modals', function () {
+    it('makes every top card clickable, opening its own modal', function () {
+        dashboardAdmin();
+
+        $response = $this->get('/admin');
+
+        $modals = [
+            'modal-dashboard-hire-value', 'modal-dashboard-our-value', 'modal-dashboard-commission',
+            'modal-dashboard-expenses', 'modal-dashboard-salary', 'modal-profit-breakdown',
+            'modal-dashboard-credit-hires',
+        ];
+        foreach ($modals as $modalId) {
+            $response->assertSee('data-bs-target="#'.$modalId.'"', false);
+            $response->assertSee('id="'.$modalId.'"', false);
+        }
+    });
+
+    it('shows how Total Hire Value, Our Hire Value and Commission are derived from each other', function () {
+        dashboardAdmin();
+        dashboardHire(['hire_full_value' => 10000, 'our_hire_value' => 7000]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSeeInOrder(['Total Hire Value — Full Calculation', 'Rs. 7,000.00', 'Rs. 3,000.00', 'Rs. 10,000.00']);
+        $response->assertSeeInOrder(['Total Our Hire Value — Full Calculation', 'Rs. 10,000.00', '-Rs. 3,000.00', 'Rs. 7,000.00']);
+        $response->assertSeeInOrder(['Total Commission — Full Calculation', 'Rs. 10,000.00', '-Rs. 7,000.00', 'Rs. 3,000.00']);
+    });
+
+    it('shows the Total Expenses modal\'s deductible-category breakdown', function () {
+        dashboardAdmin();
+        $hire = dashboardHire();
+        HireExpense::create(['hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+        HireExpense::create(['hire_id' => $hire->id, 'category' => 'parking', 'amount' => 150]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSeeInOrder(['Total Expenses — Full Calculation', 'Fuel', 'Rs. 500.00', 'Parking Tickets', 'Rs. 150.00', 'Total Expenses', 'Rs. 650.00']);
+    });
+
+    it('shows the Total All Drivers Salary modal\'s chain down from Our Hire Value', function () {
+        dashboardAdmin();
+        $hire = dashboardHire(['hire_full_value' => 10000, 'our_hire_value' => 7000]);
+        HireExpense::create(['hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 1000]);
+
+        $response = $this->get('/admin');
+
+        // Net before salary = 7000 - 1000 = 6000; salary = 20% = 1200.
+        $response->assertSeeInOrder(['Total All Drivers Salary — Full Calculation', 'Rs. 7,000.00', '-Rs. 1,000.00', 'Rs. 6,000.00', '&times; 20%', 'Rs. 1,200.00'], false);
+    });
+
+    it('shows the Total Credit Hires modal\'s paid + pending = total breakdown', function () {
+        dashboardAdmin();
+        $paid = dashboardHire(['payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        HirePayment::create(['hire_id' => $paid->id, 'amount' => 4000, 'paid_at' => '2026-09-20']);
+        dashboardHire(['payment_type' => 'credit', 'hire_full_value' => 1000, 'our_hire_value' => 800]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSeeInOrder(['Total Credit Hires — Full Calculation', 'Rs. 4,000.00', 'Rs. 1,000.00', 'Rs. 5,000.00']);
+    });
+
+    it('makes every secondary card clickable, with its own breakdown modal', function () {
+        dashboardAdmin();
+        $prius = dashboardVehicle();
+        $driver = dashboardDriver();
+        $prius->maintenanceRecords()->create([
+            'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 3000, 'mileage' => 1000,
+            'recorded_at' => '2026-09-16', 'bill_path' => 'vehicle-maintenance/bill.jpg',
+        ]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSeeInOrder(['Repair Cost — Full Calculation', 'ZZZ Prius', 'Rs. 3,000.00']);
+        $response->assertSee('Avg. Day Hire Rate — Full Calculation');
+        $response->assertSee('Salary Advanced — Full Calculation');
+        $response->assertSee('Pending Deposit — Full Calculation');
+    });
+
+    it('shows the Avg. Day Hire Rate modal\'s total \u00f7 count breakdown', function () {
+        dashboardAdmin();
+        dashboardHire(['tour_type' => 'day_tour', 'hire_full_value' => 6000]);
+        dashboardHire(['tour_type' => 'day_tour', 'hire_full_value' => 4000]);
+        dashboardHire(['tour_type' => 'drop_pickup', 'hire_full_value' => 99999]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSeeInOrder(['Avg. Day Hire Rate — Full Calculation', 'Rs. 10,000.00', '2', 'Rs. 5,000.00']);
+    });
+
+    it('lists each driver\'s own approved advance in the Salary Advanced modal', function () {
+        dashboardAdmin();
+        $driver = dashboardDriver('ZZZ Advance Driver');
+        SalaryAdvanceRequest::create([
+            'driver_id' => $driver->id, 'amount' => 2500, 'status' => 'approved', 'reviewed_at' => '2026-09-10',
+        ]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSeeInOrder(['Salary Advanced — Full Calculation', 'ZZZ Advance Driver', 'Rs. 2,500.00', 'Salary Advanced', 'Rs. 2,500.00']);
+    });
+
+    it('lists each driver\'s own outstanding balance in the Pending Deposit modal, clamped at zero', function () {
+        dashboardAdmin();
+        $owing = dashboardDriver('ZZZ Owing Driver');
+        dashboardHire(['driver_id' => $owing->id, 'hire_full_value' => 5000, 'our_hire_value' => 5000]);
+        $ahead = dashboardDriver('ZZZ Ahead Driver');
+        dashboardHire(['driver_id' => $ahead->id, 'hire_full_value' => 1000, 'our_hire_value' => 1000]);
+        DriverDepositTransfer::create(['driver_id' => $ahead->id, 'year' => 2026, 'month' => 9, 'amount' => 999999, 'slip_path' => 'deposit-slips/zzz-ahead.jpg']);
+
+        $response = $this->get('/admin');
+
+        // Owing driver's deposit_amount (5000) is still outstanding; the
+        // ahead driver transferred far more than owed, clamped at 0 rather
+        // than offsetting the other driver's balance — so they're left out
+        // of this modal's breakdown entirely (they still show up elsewhere
+        // on the page, in the Driver Deposits panel).
+        $response->assertSeeInOrder(['Pending Deposit — Full Calculation', 'ZZZ Owing Driver', 'Rs. 5,000.00', 'Pending Deposit', 'Rs. 5,000.00']);
+        $response->assertViewHas('secondary', fn ($secondary) => collect($secondary['pending_deposit_by_driver'])->pluck('driver.name')->all() === ['ZZZ Owing Driver']);
     });
 });
 
@@ -235,6 +357,57 @@ describe('Vehicle Cards', function () {
 
         $response->assertOk();
         $response->assertDontSee('Vehicle Cards');
+    });
+
+    it('makes every metric tile clickable, carrying the vehicle id and metric for the shared breakdown modal', function () {
+        dashboardAdmin();
+        $prius = dashboardVehicle(['model' => 'ZZZ Prius']);
+
+        $response = $this->get('/admin');
+
+        $response->assertSee('data-bs-target="#modal-vehicle-metric-breakdown"', false);
+        foreach (['hire_value', 'our_value', 'commission', 'credit_hire', 'expenses', 'leasing', 'maintenance', 'profit'] as $metric) {
+            $response->assertSee('data-vehicle-id="'.$prius->id.'" data-metric="'.$metric.'"', false);
+        }
+    });
+
+    it('builds the full-calculation payload for each of a vehicle\'s own metric tiles', function () {
+        dashboardAdmin();
+        $prius = dashboardVehicle(['model' => 'ZZZ Prius']);
+        $hire = dashboardHire(['vehicle_id' => $prius->id, 'hire_full_value' => 10000, 'our_hire_value' => 7000]);
+        HireExpense::create(['hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 1000]);
+        $driver = dashboardDriver();
+        $prius->maintenanceRecords()->create([
+            'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 500, 'mileage' => 1000,
+            'recorded_at' => '2026-09-16', 'bill_path' => 'vehicle-maintenance/bill.jpg',
+        ]);
+
+        $response = $this->get('/admin');
+
+        $response->assertViewHas('vehicleCards', function ($vehicleCards) {
+            $modals = collect($vehicleCards)->firstWhere('vehicle.model', 'ZZZ Prius')['metric_modals'];
+
+            // Our Hire Value (7,000) + Commission (3,000) = Total Hire Value (10,000).
+            expect($modals['hire_value']['total']['value'])->toBe('Rs. 10,000.00');
+            expect($modals['hire_value']['rows'][0])->toBe(['label' => 'Our Hire Value', 'value' => 'Rs. 7,000.00']);
+
+            // Expenses: 1,000 of fuel.
+            expect($modals['expenses']['rows'])->toBe([['label' => 'Fuel', 'value' => 'Rs. 1,000.00']]);
+            expect($modals['expenses']['total']['value'])->toBe('Rs. 1,000.00');
+
+            // Maintain Cost: one repair record for 500.
+            expect($modals['maintenance']['rows'][0]['label'])->toStartWith('Vehicle Repair');
+            expect($modals['maintenance']['total']['value'])->toBe('Rs. 500.00');
+
+            // No leasing settlements this month.
+            expect($modals['leasing']['rows'])->toBe([]);
+            expect($modals['leasing']['total']['value'])->toBe('Rs. 0.00');
+
+            // Net before salary = 7,000 - 1,000 = 6,000; profit = 6,000 - 20% salary (1,200) - 0 leasing - 500 maintenance = 4,300.
+            expect($modals['profit']['total']['value'])->toBe('Rs. 4,300.00');
+
+            return true;
+        });
     });
 });
 

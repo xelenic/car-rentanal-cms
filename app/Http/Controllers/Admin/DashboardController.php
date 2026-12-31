@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\DriverDepositTransfer;
 use App\Models\Hire;
+use App\Models\HireExpense;
 use App\Models\SalaryAdvanceRequest;
 use App\Models\Vehicle;
+use App\Models\VehicleLeasingSettlement;
+use App\Models\VehicleMaintenanceRecord;
 use App\Services\DriverSalaryCalculator;
 use App\Services\ProfitCalculator;
 use App\Support\SelectedPeriod;
@@ -124,22 +127,148 @@ class DashboardController extends Controller
             $leasingInstallmentTotal = ProfitCalculator::leasingInstallmentTotalForVehicle($vehicle, $year, $month);
             $repairCostTotal = ProfitCalculator::repairCostTotalForVehicle($vehicle, $year, $month);
             $creditHireBreakdown = Hire::creditBreakdownFor($year, $month, vehicleId: $vehicle->id);
+            $commissionTotal = round($data['hire_full_value_total'] - $data['our_hire_value_total'], 2);
+            $profitTotal = ProfitCalculator::profitFrom($data, $leasingInstallmentTotal, $repairCostTotal);
 
             return [
                 'vehicle' => $vehicle,
                 'hire_full_value_total' => $data['hire_full_value_total'],
                 'our_hire_value_total' => $data['our_hire_value_total'],
-                'commission_total' => round($data['hire_full_value_total'] - $data['our_hire_value_total'], 2),
+                'commission_total' => $commissionTotal,
                 'expenses_total' => $data['expenses_total'],
                 'salary_total' => $data['salary'],
                 'leasing_installment_total' => $leasingInstallmentTotal,
                 'maintenance_cost_total' => $repairCostTotal,
-                'profit_total' => ProfitCalculator::profitFrom($data, $leasingInstallmentTotal, $repairCostTotal),
+                'profit_total' => $profitTotal,
                 'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
                 'credit_hire_paid_total' => $creditHireBreakdown['paid'],
                 'credit_hire_pending_total' => $creditHireBreakdown['pending'],
+                'metric_modals' => $this->vehicleMetricModalsFor(
+                    $vehicle, $data, $leasingInstallmentTotal, $repairCostTotal,
+                    $creditHireBreakdown, $commissionTotal, $profitTotal, $year, $month
+                ),
             ];
         })->values()->all();
+    }
+
+    /**
+     * The "full calculation" breakdown behind each of this vehicle's own
+     * metric tiles in the Vehicle Cards section — rendered into the single
+     * shared modal-vehicle-metric-breakdown modal via JavaScript when a
+     * tile is clicked, since a modal per vehicle per metric wouldn't scale
+     * with a larger fleet. Every value here is already formatted
+     * ("Rs. X.XX"), so the view's JS can render it verbatim with no further
+     * number handling of its own.
+     *
+     * @param  array<string, mixed>  $data  from DriverSalaryCalculator::calculateForVehicle()
+     * @param  array{paid: float, pending: float}  $creditHireBreakdown
+     * @return array<string, array{rows: array<int, array{label: string, value: string, labelClass?: string, valueClass?: string}>, total: array{label: string, value: string}, note: string}>
+     */
+    private function vehicleMetricModalsFor(
+        Vehicle $vehicle,
+        array $data,
+        float $leasingInstallmentTotal,
+        float $repairCostTotal,
+        array $creditHireBreakdown,
+        float $commissionTotal,
+        float $profitTotal,
+        int $year,
+        int $month
+    ): array {
+        $money = fn (float $amount) => 'Rs. '.number_format(abs($amount), 2);
+        $signed = fn (float $amount) => ($amount < 0 ? '-' : '').$money($amount);
+
+        $maintenanceRecords = $vehicle->maintenanceRecords()
+            ->whereYear('recorded_at', $year)
+            ->whereMonth('recorded_at', $month)
+            ->orderByDesc('recorded_at')
+            ->get();
+
+        $leasingSettlements = VehicleLeasingSettlement::query()
+            ->whereIn('leasing_id', $vehicle->leasings()->pluck('id'))
+            ->where('year', $year)
+            ->where('month', $month)
+            ->with('leasing')
+            ->get();
+
+        return [
+            'hire_value' => [
+                'rows' => [
+                    ['label' => 'Our Hire Value', 'value' => $money($data['our_hire_value_total'])],
+                    ['label' => 'Total Commission', 'value' => $money($commissionTotal)],
+                ],
+                'total' => ['label' => 'Total Hire Value', 'value' => $signed($data['hire_full_value_total'])],
+                'note' => 'Our Hire Value ('.$money($data['our_hire_value_total']).') + Commission ('.$money($commissionTotal).') = '.$signed($data['hire_full_value_total']).' — the full amount charged to customers on this vehicle this month.',
+            ],
+            'our_value' => [
+                'rows' => [
+                    ['label' => 'Total Hire Value', 'value' => $money($data['hire_full_value_total'])],
+                    ['label' => 'Less: Total Commission', 'value' => '-'.$money($commissionTotal), 'valueClass' => 'text-danger'],
+                ],
+                'total' => ['label' => 'Our Hire Value', 'value' => $signed($data['our_hire_value_total'])],
+                'note' => 'Total Hire Value ('.$money($data['hire_full_value_total']).') − Commission ('.$money($commissionTotal).') = '.$signed($data['our_hire_value_total']).'.',
+            ],
+            'commission' => [
+                'rows' => [
+                    ['label' => 'Total Hire Value', 'value' => $money($data['hire_full_value_total'])],
+                    ['label' => 'Less: Our Hire Value', 'value' => '-'.$money($data['our_hire_value_total']), 'valueClass' => 'text-danger'],
+                ],
+                'total' => ['label' => 'Total Commission', 'value' => $signed($commissionTotal)],
+                'note' => 'Total Hire Value ('.$money($data['hire_full_value_total']).') − Our Hire Value ('.$money($data['our_hire_value_total']).') = '.$signed($commissionTotal).'.',
+            ],
+            'credit_hire' => [
+                'rows' => [
+                    ['label' => 'Paid', 'value' => $money($creditHireBreakdown['paid']), 'labelClass' => 'text-success', 'valueClass' => 'text-success fw-semibold'],
+                    ['label' => 'Pending', 'value' => $money($creditHireBreakdown['pending']), 'labelClass' => 'text-danger', 'valueClass' => 'text-danger fw-semibold'],
+                ],
+                'total' => ['label' => 'Credit Hire', 'value' => $money($creditHireBreakdown['paid'] + $creditHireBreakdown['pending'])],
+                'note' => 'Every hire on this vehicle paid on credit this month. Paid ('.$money($creditHireBreakdown['paid']).') has already been settled via a recorded payment; Pending ('.$money($creditHireBreakdown['pending']).") hasn't yet.",
+            ],
+            'expenses' => [
+                'rows' => collect($data['expenses_by_category'])
+                    ->filter(fn ($amount) => $amount > 0)
+                    ->map(fn ($amount, $category) => [
+                        'label' => HireExpense::CATEGORIES[$category] ?? ucfirst($category),
+                        'value' => $money($amount),
+                    ])
+                    ->values()
+                    ->all(),
+                'total' => ['label' => 'Expenses', 'value' => $signed($data['expenses_total'])],
+                'note' => "Fuel, highway, food, room, and parking expenses logged against this vehicle's hires this month — the categories that count against driver salary.",
+            ],
+            'leasing' => [
+                'rows' => $leasingSettlements->map(fn (VehicleLeasingSettlement $settlement) => [
+                    'label' => ($settlement->leasing?->company ?? 'Leasing').' settlement',
+                    'value' => $money((float) $settlement->amount),
+                ])->values()->all(),
+                'total' => ['label' => 'Leasing', 'value' => $signed($leasingInstallmentTotal)],
+                'note' => $leasingSettlements->isEmpty()
+                    ? 'No leasing or loan settlements recorded against this vehicle this month.'
+                    : "This vehicle's own leasing/loan settlements actually paid this month.",
+            ],
+            'maintenance' => [
+                'rows' => $maintenanceRecords->map(fn (VehicleMaintenanceRecord $record) => [
+                    'label' => $record->type_label.' — '.$record->recorded_at->format('M j'),
+                    'value' => $money((float) $record->cost),
+                ])->values()->all(),
+                'total' => ['label' => 'Maintain Cost', 'value' => $signed($repairCostTotal)],
+                'note' => $maintenanceRecords->isEmpty()
+                    ? 'No service, repair, parts, revenue license, or insurance costs recorded against this vehicle this month.'
+                    : 'Every service, repair, parts, revenue license, and insurance cost recorded against this vehicle this month.',
+            ],
+            'profit' => [
+                'rows' => [
+                    ['label' => 'Our Hire Value', 'value' => $money($data['our_hire_value_total'])],
+                    ['label' => 'Less: Expenses', 'value' => '-'.$money($data['expenses_total']), 'valueClass' => 'text-danger'],
+                    ['label' => 'Net Before Salary', 'value' => $money($data['net_before_salary']), 'labelClass' => 'fw-semibold', 'valueClass' => 'fw-semibold'],
+                    ['label' => 'Less: Salary ('.$data['salary_percentage'].'%)', 'value' => '-'.$money($data['salary']), 'valueClass' => 'text-danger'],
+                    ['label' => 'Less: Leasing', 'value' => '-'.$money($leasingInstallmentTotal), 'valueClass' => 'text-danger'],
+                    ['label' => 'Less: Maintain Cost', 'value' => '-'.$money($repairCostTotal), 'valueClass' => 'text-danger'],
+                ],
+                'total' => ['label' => 'Monthly Profit', 'value' => $signed($profitTotal)],
+                'note' => 'Our Hire Value ('.$money($data['our_hire_value_total']).') − Expenses ('.$money($data['expenses_total']).') − Salary ('.$money($data['salary']).') − Leasing ('.$money($leasingInstallmentTotal).') − Maintain Cost ('.$money($repairCostTotal).') = '.$signed($profitTotal).'.',
+            ],
+        ];
     }
 
     /**
@@ -161,6 +290,18 @@ class DashboardController extends Controller
 
         $repairCostTotal = ProfitCalculator::repairCostTotalFor($year, $month);
 
+        // Same total as above, broken down by vehicle — for the Repair Cost
+        // card's own "full calculation" modal.
+        $repairCostByVehicle = Vehicle::all()
+            ->map(fn (Vehicle $vehicle) => [
+                'vehicle' => $vehicle,
+                'amount' => ProfitCalculator::repairCostTotalForVehicle($vehicle, $year, $month),
+            ])
+            ->filter(fn ($row) => $row['amount'] > 0)
+            ->sortByDesc('amount')
+            ->values()
+            ->all();
+
         // "Average Day Hire Rate": the average hire_full_value among this
         // month's Day Tour hires specifically (Hire::TOUR_TYPES['day_tour']).
         $dayTourHires = Hire::query()
@@ -168,17 +309,26 @@ class DashboardController extends Controller
             ->inMonth($year, $month)
             ->where('tour_type', 'day_tour')
             ->get(['hire_full_value']);
+        $dayTourHireCount = $dayTourHires->count();
+        $dayTourHireValueTotal = round((float) $dayTourHires->sum('hire_full_value'), 2);
         $avgDayHireRate = $dayTourHires->isNotEmpty()
             ? round((float) $dayTourHires->avg('hire_full_value'), 2)
             : 0.0;
 
         // Advances actually approved (given out) this month — not the
         // deductions recovering them, which already feed net_salary_payable.
-        $salaryAdvancedTotal = round((float) SalaryAdvanceRequest::query()
+        $salaryAdvanceRequests = SalaryAdvanceRequest::query()
             ->where('status', 'approved')
             ->whereYear('reviewed_at', $year)
             ->whereMonth('reviewed_at', $month)
-            ->sum('amount'), 2);
+            ->with('driver')
+            ->get();
+        $salaryAdvancedTotal = round((float) $salaryAdvanceRequests->sum('amount'), 2);
+        $salaryAdvancedByDriver = $salaryAdvanceRequests
+            ->groupBy('driver.name')
+            ->map(fn ($group) => round((float) $group->sum('amount'), 2))
+            ->sortDesc()
+            ->all();
 
         $creditHiresCount = Hire::query()
             ->counted()
@@ -196,24 +346,38 @@ class DashboardController extends Controller
         // each driver's shortfall clamped at 0 before summing (mirrors the
         // per-driver "Balance" on the Drivers page exactly), so one driver
         // being ahead never offsets another driver still owing.
-        $pendingDepositTotal = Driver::all()->sum(function (Driver $driver) use ($year, $month) {
-            $salary = DriverSalaryCalculator::calculate($driver, $year, $month);
-            $transferred = (float) DriverDepositTransfer::query()
-                ->where('driver_id', $driver->id)
-                ->where('year', $year)
-                ->where('month', $month)
-                ->sum('amount');
+        $pendingDepositByDriver = Driver::orderBy('name')->get()
+            ->map(function (Driver $driver) use ($year, $month) {
+                $salary = DriverSalaryCalculator::calculate($driver, $year, $month);
+                $transferred = (float) DriverDepositTransfer::query()
+                    ->where('driver_id', $driver->id)
+                    ->where('year', $year)
+                    ->where('month', $month)
+                    ->sum('amount');
 
-            return max($salary['deposit_amount'] - $transferred, 0.0);
-        });
+                return [
+                    'driver' => $driver,
+                    'amount' => round(max($salary['deposit_amount'] - $transferred, 0.0), 2),
+                ];
+            })
+            ->filter(fn ($row) => $row['amount'] > 0)
+            ->sortByDesc('amount')
+            ->values()
+            ->all();
+        $pendingDepositTotal = collect($pendingDepositByDriver)->sum('amount');
 
         return [
             'repair_cost_total' => $repairCostTotal,
+            'repair_cost_by_vehicle' => $repairCostByVehicle,
             'avg_day_hire_rate' => $avgDayHireRate,
+            'day_tour_hire_count' => $dayTourHireCount,
+            'day_tour_hire_value_total' => $dayTourHireValueTotal,
             'salary_advanced_total' => $salaryAdvancedTotal,
+            'salary_advanced_by_driver' => $salaryAdvancedByDriver,
             'credit_hires_count' => $creditHiresCount,
             'cash_hires_count' => $cashHiresCount,
             'pending_deposit_total' => round($pendingDepositTotal, 2),
+            'pending_deposit_by_driver' => $pendingDepositByDriver,
         ];
     }
 

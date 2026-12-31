@@ -21,6 +21,7 @@
                     'icon' => 'cash-coin',
                     'bg' => '#fef3e0',
                     'fg' => '#b3810a',
+                    'modal' => 'modal-dashboard-hire-value',
                 ],
                 [
                     'label' => 'Total Our Hire Value',
@@ -29,6 +30,7 @@
                     'icon' => 'cash-stack',
                     'bg' => '#eaf2fc',
                     'fg' => '#2a78d6',
+                    'modal' => 'modal-dashboard-our-value',
                 ],
                 [
                     'label' => 'Total Commission',
@@ -37,6 +39,7 @@
                     'icon' => 'piggy-bank',
                     'bg' => '#e6f7f1',
                     'fg' => '#158f66',
+                    'modal' => 'modal-dashboard-commission',
                 ],
                 [
                     'label' => 'Total Expenses',
@@ -45,6 +48,7 @@
                     'icon' => 'receipt',
                     'bg' => '#fdecec',
                     'fg' => '#c23b3b',
+                    'modal' => 'modal-dashboard-expenses',
                 ],
                 [
                     'label' => 'Total All Drivers Salary',
@@ -53,6 +57,7 @@
                     'icon' => 'wallet2',
                     'bg' => '#fdeee7',
                     'fg' => '#c95a26',
+                    'modal' => 'modal-dashboard-salary',
                 ],
                 [
                     'label' => 'Total Profit',
@@ -70,6 +75,7 @@
                     'icon' => 'credit-card',
                     'bg' => '#eef2ff',
                     'fg' => '#4f46e5',
+                    'modal' => 'modal-dashboard-credit-hires',
                     'breakdown' => [
                         ['label' => 'Paid', 'value' => $summary['credit_hire_paid_total'], 'class' => 'text-success'],
                         ['label' => 'Pending', 'value' => $summary['credit_hire_pending_total'], 'class' => 'text-danger'],
@@ -190,25 +196,191 @@
             </x-slot:footer>
         </x-modal>
 
+        <x-modal id="modal-dashboard-hire-value" title="Total Hire Value — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Total Our Hire Value</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Total Commission</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['commission_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Total Hire Value</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    Our Hire Value (Rs. {{ number_format($summary['our_hire_value_total'], 2) }})
+                    + Commission (Rs. {{ number_format($summary['commission_total'], 2) }})
+                    = Rs. {{ number_format($summary['hire_full_value_total'], 2) }} — the full amount charged to customers this month, across every hire.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
+        <x-modal id="modal-dashboard-our-value" title="Total Our Hire Value — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Total Hire Value</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Less: Total Commission</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($summary['commission_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Total Our Hire Value</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    Total Hire Value (Rs. {{ number_format($summary['hire_full_value_total'], 2) }})
+                    − Commission (Rs. {{ number_format($summary['commission_total'], 2) }})
+                    = Rs. {{ number_format($summary['our_hire_value_total'], 2) }} — what's recorded internally per hire, before any commission is taken off. This is what feeds driver salary below.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
+        <x-modal id="modal-dashboard-commission" title="Total Commission — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Total Hire Value</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Less: Total Our Hire Value</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Total Commission</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['commission_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    Total Hire Value (Rs. {{ number_format($summary['hire_full_value_total'], 2) }})
+                    − Our Hire Value (Rs. {{ number_format($summary['our_hire_value_total'], 2) }})
+                    = Rs. {{ number_format($summary['commission_total'], 2) }} — the company's own margin on top of what's recorded internally per hire.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
+        <x-modal id="modal-dashboard-expenses" title="Total Expenses — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                @foreach ($profitBreakdown['expenses_by_category'] as $category => $amount)
+                    @if ($amount > 0)
+                        <div class="d-flex align-items-center justify-content-between">
+                            <span style="font-size: .85rem;">{{ \App\Models\HireExpense::CATEGORIES[$category] ?? ucfirst($category) }}</span>
+                            <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                        </div>
+                    @endif
+                @endforeach
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Total Expenses</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($profitBreakdown['expenses_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    Every driver's fuel, highway, food, room, and parking expenses logged against this month's hires
+                    or on their own — the categories that count against driver salary below (see the Total All
+                    Drivers Salary card). Other logged categories (vehicle repair, emergency, "others") aren't
+                    included here; they don't reduce this total.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
+        <x-modal id="modal-dashboard-salary" title="Total All Drivers Salary — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Total Our Hire Value</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($profitBreakdown['our_hire_value_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Less: Total Expenses</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($profitBreakdown['expenses_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-semibold">Net Before Salary</span>
+                    <span class="fw-semibold">Rs. {{ number_format($profitBreakdown['net_before_salary'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">&times; {{ $profitBreakdown['salary_percentage'] }}%</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($profitBreakdown['salary_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Total All Drivers Salary</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($profitBreakdown['salary_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    This is the raw {{ $profitBreakdown['salary_percentage'] }}% cut across every driver's hires combined —
+                    it doesn't include per-driver adjustments like seniority allowances, salary advance deductions,
+                    or arrears, which only apply when a driver's own salary is finalized (see each driver's own page).
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
+        <x-modal id="modal-dashboard-credit-hires" title="Total Credit Hires — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="text-success" style="font-size: .85rem;">Paid</span>
+                    <span class="text-success fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['credit_hire_paid_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="text-danger" style="font-size: .85rem;">Pending</span>
+                    <span class="text-danger fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['credit_hire_pending_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Total Credit Hires</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['credit_hire_value_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    Every hire paid on credit this month (payment type "credit") — cash still owed to the company.
+                    Paid (Rs. {{ number_format($summary['credit_hire_paid_total'], 2) }}) has already been settled
+                    via a recorded payment; Pending (Rs. {{ number_format($summary['credit_hire_pending_total'], 2) }})
+                    hasn't yet.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
         @php
             $smallCards = [
-                ['label' => 'Repair Cost', 'value' => 'Rs. ' . number_format($secondary['repair_cost_total'], 2), 'icon' => 'tools'],
-                ['label' => 'Avg. Day Hire Rate', 'value' => 'Rs. ' . number_format($secondary['avg_day_hire_rate'], 2), 'icon' => 'speedometer2'],
-                ['label' => 'Salary Advanced', 'value' => 'Rs. ' . number_format($secondary['salary_advanced_total'], 2), 'icon' => 'cash'],
-                ['label' => 'Pending Deposit', 'value' => 'Rs. ' . number_format($secondary['pending_deposit_total'], 2), 'icon' => 'hourglass-split'],
+                ['label' => 'Repair Cost', 'value' => 'Rs. ' . number_format($secondary['repair_cost_total'], 2), 'icon' => 'tools', 'modal' => 'modal-dashboard-repair-cost'],
+                ['label' => 'Avg. Day Hire Rate', 'value' => 'Rs. ' . number_format($secondary['avg_day_hire_rate'], 2), 'icon' => 'speedometer2', 'modal' => 'modal-dashboard-avg-day-rate'],
+                ['label' => 'Salary Advanced', 'value' => 'Rs. ' . number_format($secondary['salary_advanced_total'], 2), 'icon' => 'cash', 'modal' => 'modal-dashboard-salary-advanced'],
+                ['label' => 'Pending Deposit', 'value' => 'Rs. ' . number_format($secondary['pending_deposit_total'], 2), 'icon' => 'hourglass-split', 'modal' => 'modal-dashboard-pending-deposit'],
             ];
         @endphp
 
         <div class="row row-cols-2 row-cols-md-4 g-2 mb-3">
             @foreach ($smallCards as $card)
                 <div class="col">
-                    <div class="card border-0 h-100 dashboard-card-hover">
+                    <div class="card border-0 h-100 dashboard-card-hover {{ isset($card['modal']) ? 'profit-card-clickable' : '' }}"
+                        @if (isset($card['modal'])) role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#{{ $card['modal'] }}" @endif>
                         <div class="card-body dashboard-secondary-card-body d-flex align-items-center gap-2">
                             <div class="dashboard-secondary-icon">
                                 <i class="bi bi-{{ $card['icon'] }}"></i>
                             </div>
                             <div>
-                                <div class="text-muted dashboard-secondary-label">{{ $card['label'] }}</div>
+                                <div class="text-muted dashboard-secondary-label">
+                                    {{ $card['label'] }}
+                                    @isset($card['modal'])
+                                        <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                                    @endisset
+                                </div>
                                 <div class="fw-semibold dashboard-secondary-value">{{ $card['value'] }}</div>
                             </div>
                         </div>
@@ -216,6 +388,103 @@
                 </div>
             @endforeach
         </div>
+
+        <x-modal id="modal-dashboard-repair-cost" title="Repair Cost — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                @forelse ($secondary['repair_cost_by_vehicle'] as $row)
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span style="font-size: .85rem;">{{ $row['vehicle']->model }}</span>
+                        <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($row['amount'], 2) }}</span>
+                    </div>
+                @empty
+                    <div class="text-muted text-center py-2" style="font-size: .85rem;">No repair or maintenance costs recorded this month.</div>
+                @endforelse
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Repair Cost</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($secondary['repair_cost_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    Every vehicle's service, repair, parts, and revenue license cost dated this month, added up
+                    across the whole fleet — the same figure that reduces Total Profit above.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
+        <x-modal id="modal-dashboard-avg-day-rate" title="Avg. Day Hire Rate — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Total Value of Day Tour Hires</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($secondary['day_tour_hire_value_total'], 2) }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">&divide; Number of Day Tour Hires</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">{{ $secondary['day_tour_hire_count'] }}</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Avg. Day Hire Rate</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($secondary['avg_day_hire_rate'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    The average hire full value among this month's Day Tour hires specifically — not day hires of
+                    every tour type.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
+        <x-modal id="modal-dashboard-salary-advanced" title="Salary Advanced — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                @forelse ($secondary['salary_advanced_by_driver'] as $driverName => $amount)
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span style="font-size: .85rem;">{{ $driverName }}</span>
+                        <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                    </div>
+                @empty
+                    <div class="text-muted text-center py-2" style="font-size: .85rem;">No salary advances approved this month.</div>
+                @endforelse
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Salary Advanced</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($secondary['salary_advanced_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    Every salary advance request approved (money actually given out) this month, by driver — not
+                    the deductions that recover it, which already count against each driver's own salary.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
+
+        <x-modal id="modal-dashboard-pending-deposit" title="Pending Deposit — Full Calculation ({{ $periodLabel }})">
+            <div class="d-flex flex-column gap-2">
+                @forelse ($secondary['pending_deposit_by_driver'] as $row)
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span style="font-size: .85rem;">{{ $row['driver']->name }}</span>
+                        <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($row['amount'], 2) }}</span>
+                    </div>
+                @empty
+                    <div class="text-muted text-center py-2" style="font-size: .85rem;">No driver has an outstanding deposit this month.</div>
+                @endforelse
+                <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                    <span class="fw-bold">Pending Deposit</span>
+                    <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($secondary['pending_deposit_total'], 2) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: .72rem;">
+                    Each driver's own Deposit Amount minus whatever they've already transferred this month,
+                    clamped at zero so a driver who's ahead never offsets another driver who still owes — then
+                    added up across everyone.
+                </div>
+            </div>
+            <x-slot:footer>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+            </x-slot:footer>
+        </x-modal>
 
         @php
             $expensesByCategory = collect($profitBreakdown['expenses_by_category'])
@@ -445,20 +714,20 @@
         @can('vehicles.view')
             @php
                 $vehicleMetricList = fn ($vc) => [
-                    ['label' => 'Total Hire Value', 'value' => $vc['hire_full_value_total'], 'icon' => 'cash-coin'],
-                    ['label' => 'Our Hire Value', 'value' => $vc['our_hire_value_total'], 'icon' => 'cash-stack'],
-                    ['label' => 'Total Commission', 'value' => $vc['commission_total'], 'icon' => 'piggy-bank'],
+                    ['label' => 'Total Hire Value', 'value' => $vc['hire_full_value_total'], 'icon' => 'cash-coin', 'metric' => 'hire_value'],
+                    ['label' => 'Our Hire Value', 'value' => $vc['our_hire_value_total'], 'icon' => 'cash-stack', 'metric' => 'our_value'],
+                    ['label' => 'Total Commission', 'value' => $vc['commission_total'], 'icon' => 'piggy-bank', 'metric' => 'commission'],
                     [
-                        'label' => 'Credit Hire', 'value' => $vc['credit_hire_value_total'], 'icon' => 'credit-card',
+                        'label' => 'Credit Hire', 'value' => $vc['credit_hire_value_total'], 'icon' => 'credit-card', 'metric' => 'credit_hire',
                         'breakdown' => [
                             'paid' => 'Paid Rs. '.number_format($vc['credit_hire_paid_total'], 2),
                             'pending' => 'Pending Rs. '.number_format($vc['credit_hire_pending_total'], 2),
                         ],
                     ],
-                    ['label' => 'Expenses', 'value' => $vc['expenses_total'], 'icon' => 'receipt'],
-                    ['label' => 'Leasing', 'value' => $vc['leasing_installment_total'], 'icon' => 'car-front'],
-                    ['label' => 'Maintain Cost', 'value' => $vc['maintenance_cost_total'], 'icon' => 'tools'],
-                    ['label' => 'Monthly Profit', 'value' => $vc['profit_total'], 'icon' => 'graph-up-arrow'],
+                    ['label' => 'Expenses', 'value' => $vc['expenses_total'], 'icon' => 'receipt', 'metric' => 'expenses'],
+                    ['label' => 'Leasing', 'value' => $vc['leasing_installment_total'], 'icon' => 'car-front', 'metric' => 'leasing'],
+                    ['label' => 'Maintain Cost', 'value' => $vc['maintenance_cost_total'], 'icon' => 'tools', 'metric' => 'maintenance'],
+                    ['label' => 'Monthly Profit', 'value' => $vc['profit_total'], 'icon' => 'graph-up-arrow', 'metric' => 'profit'],
                 ];
             @endphp
 
@@ -491,7 +760,10 @@
                                     <div class="row row-cols-2 row-cols-sm-3 g-2">
                                         @foreach ($vehicleMetricList($vc) as $metric)
                                             <div class="col">
-                                                <div class="d-flex align-items-start gap-1">
+                                                <div class="d-flex align-items-start gap-1 vehicle-metric-tile"
+                                                    role="button" tabindex="0"
+                                                    data-bs-toggle="modal" data-bs-target="#modal-vehicle-metric-breakdown"
+                                                    data-vehicle-id="{{ $vc['vehicle']->id }}" data-metric="{{ $metric['metric'] }}">
                                                     <i class="bi bi-{{ $metric['icon'] }} text-muted dashboard-vehicle-metric-icon"></i>
                                                     <div>
                                                         <div class="text-muted" style="font-size: .65rem;">{{ $metric['label'] }}</div>
@@ -516,10 +788,108 @@
                 </div>
             @endif
 
+            @php
+                $vehicleMetricTitles = [
+                    'hire_value' => 'Total Hire Value',
+                    'our_value' => 'Our Hire Value',
+                    'commission' => 'Total Commission',
+                    'credit_hire' => 'Credit Hire',
+                    'expenses' => 'Expenses',
+                    'leasing' => 'Leasing',
+                    'maintenance' => 'Maintain Cost',
+                    'profit' => 'Monthly Profit',
+                ];
+
+                $vehicleMetricPayload = collect($vehicleCards)->mapWithKeys(fn ($vc) => [
+                    $vc['vehicle']->id => [
+                        'name' => $vc['vehicle']->model,
+                        'metrics' => $vc['metric_modals'],
+                    ],
+                ]);
+            @endphp
+
+            <x-modal id="modal-vehicle-metric-breakdown" title="Full Calculation">
+                <div id="vehicle-metric-breakdown-body" class="d-flex flex-column gap-2"></div>
+                <x-slot:footer>
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+                </x-slot:footer>
+            </x-modal>
+
+            @push('scripts')
+                <script>
+                    (function () {
+                        const payload = @json($vehicleMetricPayload);
+                        const titles = @json($vehicleMetricTitles);
+                        const periodLabel = @json($periodLabel);
+                        const modalEl = document.getElementById('modal-vehicle-metric-breakdown');
+                        if (!modalEl) return;
+
+                        const makeRow = function (label, value, labelClass, valueClass, isTotal) {
+                            const rowEl = document.createElement('div');
+                            rowEl.className = 'd-flex align-items-center justify-content-between';
+
+                            const labelEl = document.createElement('span');
+                            labelEl.className = labelClass || '';
+                            if (!isTotal) labelEl.style.fontSize = '.85rem';
+                            labelEl.textContent = label;
+
+                            const valueEl = document.createElement('span');
+                            valueEl.className = valueClass || (isTotal ? 'fw-bold' : 'fw-semibold');
+                            valueEl.style.fontSize = isTotal ? '1.1rem' : '.85rem';
+                            valueEl.textContent = value;
+
+                            rowEl.appendChild(labelEl);
+                            rowEl.appendChild(valueEl);
+
+                            return rowEl;
+                        };
+
+                        modalEl.addEventListener('show.bs.modal', function (event) {
+                            const trigger = event.relatedTarget;
+                            if (!trigger) return;
+
+                            const vehicle = payload[trigger.getAttribute('data-vehicle-id')];
+                            const metric = trigger.getAttribute('data-metric');
+                            const data = vehicle && vehicle.metrics[metric];
+                            if (!data) return;
+
+                            modalEl.querySelector('.modal-title').textContent =
+                                (titles[metric] || 'Full Calculation') + ' — Full Calculation (' + vehicle.name + ' \u00b7 ' + periodLabel + ')';
+
+                            const body = document.getElementById('vehicle-metric-breakdown-body');
+                            body.innerHTML = '';
+
+                            if (data.rows.length === 0) {
+                                const empty = document.createElement('div');
+                                empty.className = 'text-muted text-center py-2';
+                                empty.style.fontSize = '.85rem';
+                                empty.textContent = 'Nothing recorded this month.';
+                                body.appendChild(empty);
+                            }
+
+                            data.rows.forEach(function (row) {
+                                body.appendChild(makeRow(row.label, row.value, row.labelClass, row.valueClass, false));
+                            });
+
+                            const totalRow = makeRow(data.total.label, data.total.value, 'fw-bold', 'fw-bold', true /* isTotal */);
+                            totalRow.classList.add('border-top', 'pt-2');
+                            body.appendChild(totalRow);
+
+                            const noteEl = document.createElement('div');
+                            noteEl.className = 'text-muted mt-2';
+                            noteEl.style.fontSize = '.72rem';
+                            noteEl.textContent = data.note;
+                            body.appendChild(noteEl);
+                        });
+                    })();
+                </script>
+            @endpush
+
             @push('styles')
                 <style>
                     .dashboard-vehicle-metric-icon { font-size: .8rem; margin-top: 2px; }
                     .dashboard-vehicle-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+                    .vehicle-metric-tile { cursor: pointer; }
                 </style>
             @endpush
         @endcan

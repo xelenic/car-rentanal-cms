@@ -3,6 +3,8 @@
 use App\Models\Driver;
 use App\Models\Hire;
 use App\Models\MyExpense;
+use App\Models\OtherCompanyRevenue;
+use App\Models\OtherIncome;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleLeasing;
@@ -383,6 +385,68 @@ describe('my profit', function () {
             ->and($breakdown['salary_total'])->toBe(1600.0)
             ->and($breakdown['our_hire_value_total'])->toBe(8000.0)
             ->and(ProfitCalculator::profitFrom(['net_before_salary' => 8000.0, 'salary' => 1600.0], 1000.0, 500.0))->toBe(4900.0);
+    });
+});
+
+describe('the summary cards\' full-calculation modals', function () {
+    it('makes every card clickable, opening its own modal', function () {
+        ownerSignedIn();
+
+        $response = $this->get('/admin/my-expenses')->assertOk();
+
+        $modals = ['modal-hire-profit-breakdown', 'modal-other-income-breakdown', 'modal-other-company-revenue-breakdown', 'modal-total-expenses-breakdown', 'modal-my-profit-breakdown'];
+        foreach ($modals as $modalId) {
+            $response->assertSee('data-bs-target="#'.$modalId.'"', false);
+            $response->assertSee('id="'.$modalId.'"', false);
+        }
+    });
+
+    it('shows the Profit From Hires modal, matching the dashboard\'s Total Profit chain', function () {
+        ownerSignedIn();
+        profitableHire(8000); // salary 1,600 → profit 6,400
+
+        $response = $this->get('/admin/my-expenses')->assertOk();
+
+        $response->assertSeeInOrder(['Profit From Hires — Full Calculation', 'Rs. 8,000.00', '-Rs. 1,600.00', 'Profit From Hires', 'Rs. 6,400.00']);
+    });
+
+    it('lists every entry in the Other Income modal, summing to the card\'s total', function () {
+        ownerSignedIn();
+        profitableHire(8000);
+        OtherIncome::create(['title' => 'ZZZ Shop Rent', 'amount' => 1000, 'income_date' => '2026-09-10']);
+        OtherIncome::create(['title' => 'ZZZ Parts Sale', 'amount' => 250, 'income_date' => '2026-09-12']);
+        // Another month — must not show up here.
+        OtherIncome::create(['title' => 'ZZZ August Income', 'amount' => 9999, 'income_date' => '2026-08-01']);
+
+        $response = $this->get('/admin/my-expenses')->assertOk();
+
+        // Newest first (income_date descending): Parts Sale (Sep 12) before Shop Rent (Sep 10).
+        $response->assertSeeInOrder(['Other Income — Full Calculation', 'ZZZ Parts Sale', 'Rs. 250.00', 'ZZZ Shop Rent', 'Rs. 1,000.00', 'Other Income', 'Rs. 1,250.00']);
+        $response->assertDontSee('ZZZ August Income');
+    });
+
+    it('lists every entry\'s own Balance in the Other Company Revenue modal, not its full or credited amount', function () {
+        ownerSignedIn();
+        OtherCompanyRevenue::create([
+            'hire' => 'ZZZ Colombo to Kandy', 'booking_number' => 'ZZZ-BK-001', 'vehicle' => 'ZZZ Toyota Aqua',
+            'full_amount' => 10000, 'credited_amount' => 7000, 'balance' => 3000, 'vehicle_amount' => 6000,
+            'revenue_date' => '2026-09-10',
+        ]);
+
+        $response = $this->get('/admin/my-expenses')->assertOk();
+
+        $response->assertSeeInOrder(['Other Company Revenue — Full Calculation', 'ZZZ Colombo to Kandy', 'Rs. 3,000.00', 'Other Company Revenue', 'Rs. 3,000.00']);
+        $response->assertDontSee('Rs. 10,000.00');
+    });
+
+    it('shows the Total My Expenses modal\'s own category breakdown', function () {
+        ownerSignedIn();
+        myExpense(['category' => 'rent', 'amount' => 1000]);
+        myExpense(['category' => 'marketing', 'amount' => 250.50]);
+
+        $response = $this->get('/admin/my-expenses')->assertOk();
+
+        $response->assertSeeInOrder(['Total My Expenses — Full Calculation', 'Rent', 'Rs. 1,000.00', 'Marketing', 'Rs. 250.50', 'Total My Expenses', 'Rs. 1,250.50']);
     });
 });
 

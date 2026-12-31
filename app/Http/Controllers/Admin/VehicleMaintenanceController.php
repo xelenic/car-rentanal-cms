@@ -73,6 +73,14 @@ class VehicleMaintenanceController extends Controller implements HasMiddleware
             'monthsByYear' => $periods['months_by_year'],
             'recordCount' => (clone $totalsQuery)->count(),
             'totalCost' => round((float) (clone $totalsQuery)->sum('cost'), 2),
+            // The Total Cost card's own "full calculation" breakdown — same
+            // filtered set, grouped by record type.
+            'costByType' => (clone $totalsQuery)
+                ->selectRaw('type, SUM(cost) as total')
+                ->groupBy('type')
+                ->orderByDesc('total')
+                ->pluck('total', 'type')
+                ->map(fn ($amount) => round((float) $amount, 2)),
         ]);
     }
 

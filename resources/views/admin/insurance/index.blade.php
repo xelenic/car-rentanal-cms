@@ -27,19 +27,50 @@
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-insurance-total-cost">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fdeee7; color: #c95a26;">
                         <i class="bi bi-cash-coin"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Cost{{ ($selectedVehicleId || $selectedYear) ? ' (filtered)' : '' }}</div>
+                        <div class="text-muted small">Total Cost{{ ($selectedVehicleId || $selectedYear) ? ' (filtered)' : '' }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($totalCost, 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    @push('styles')
+        <style>
+            .profit-card-clickable { cursor: pointer; }
+        </style>
+    @endpush
+
+    <x-modal id="modal-insurance-total-cost" title="Total Cost — Full Calculation">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($costByVehicle as $model => $amount)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $model }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No insurance records match the current filter.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Cost</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($totalCost, 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every insurance record matching the current filter, by vehicle, added up.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <div class="card border-0">
         <div class="card-header">

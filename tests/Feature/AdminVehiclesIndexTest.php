@@ -96,3 +96,41 @@ it('splits the fleet-wide credit hires summary card into paid vs. pending', func
     $response->assertSee('Paid: Rs. 4,000.00');
     $response->assertSee('Pending: Rs. 1,500.00');
 });
+
+describe('the summary cards\' full-calculation modals', function () {
+    it('makes every card clickable, opening its own modal', function () {
+        vehiclesIndexAdmin();
+
+        $response = $this->get('/admin/vehicles');
+
+        foreach (['modal-vehicles-full-value', 'modal-vehicles-our-value', 'modal-vehicles-credit-hires'] as $modalId) {
+            $response->assertSee('data-bs-target="#'.$modalId.'"', false);
+            $response->assertSee('id="'.$modalId.'"', false);
+        }
+    });
+
+    it('breaks Total Full Value and Total Our Hire Value down by vehicle', function () {
+        vehiclesIndexAdmin();
+        $prius = vehiclesIndexVehicle('ZZZ Prius');
+        $axio = vehiclesIndexVehicle('ZZZ Axio');
+        vehiclesIndexHire(['vehicle_id' => $prius->id, 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        vehiclesIndexHire(['vehicle_id' => $axio->id, 'hire_full_value' => 1500, 'our_hire_value' => 1000]);
+
+        $response = $this->get('/admin/vehicles');
+
+        $response->assertSeeInOrder(['Total Full Value — Full Calculation', 'ZZZ Prius', 'Rs. 4,000.00', 'ZZZ Axio', 'Rs. 1,500.00', 'Total Full Value', 'Rs. 5,500.00']);
+        $response->assertSeeInOrder(['Total Our Hire Value — Full Calculation', 'ZZZ Prius', 'Rs. 3,000.00', 'ZZZ Axio', 'Rs. 1,000.00', 'Total Our Hire Value', 'Rs. 4,000.00']);
+    });
+
+    it('shows the Total Credit Hires modal\'s paid + pending = total breakdown', function () {
+        vehiclesIndexAdmin();
+        $prius = vehiclesIndexVehicle('ZZZ Prius');
+        $paidHire = vehiclesIndexHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 4000]);
+        HirePayment::create(['hire_id' => $paidHire->id, 'amount' => 4000, 'paid_at' => '2026-09-15']);
+        vehiclesIndexHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 1500]);
+
+        $response = $this->get('/admin/vehicles');
+
+        $response->assertSeeInOrder(['Total Credit Hires — Full Calculation', 'Rs. 4,000.00', 'Rs. 1,500.00', 'Total Credit Hires', 'Rs. 5,500.00']);
+    });
+});

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Driver;
+use App\Models\Hire;
 use App\Models\HireExpense;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -197,7 +198,7 @@ describe('editing', function () {
     it('can add a first bill photo to an expense that didn\'t have one', function () {
         Storage::fake('public');
         $driver = expensesWebDriver();
-        $hire = \App\Models\Hire::create([
+        $hire = Hire::create([
             'tour_type' => 'drop_pickup', 'hire_full_value' => 1000, 'our_hire_value' => 800,
             'payment_type' => 'cash', 'driver_id' => $driver->id,
         ]);
@@ -258,5 +259,46 @@ describe('deleting', function () {
         expensesWebAdmin();
 
         $this->delete('/admin/expenses/999')->assertNotFound();
+    });
+});
+
+describe('the summary cards\' full-calculation modals', function () {
+    it('makes every card clickable, opening its own modal', function () {
+        expensesWebAdmin();
+
+        $response = $this->get('/admin/expenses');
+
+        foreach (['modal-expenses-total', 'modal-expenses-with-hire', 'modal-expenses-without-hire'] as $modalId) {
+            $response->assertSee('data-bs-target="#'.$modalId.'"', false);
+            $response->assertSee('id="'.$modalId.'"', false);
+        }
+    });
+
+    it('shows the Total Expenses modal\'s category breakdown', function () {
+        $driver = expensesWebDriver();
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 500]);
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'parking', 'amount' => 150]);
+        expensesWebAdmin();
+
+        $response = $this->get('/admin/expenses');
+
+        $response->assertSeeInOrder(['Total Expenses — Full Calculation', 'Fuel', 'Rs. 500.00', 'Parking Tickets', 'Rs. 150.00', 'Total Expenses', 'Rs. 650.00']);
+    });
+
+    it('breaks With Hire and Without Hire down by driver', function () {
+        $nimal = expensesWebDriver('ZZZ Nimal');
+        $kamal = expensesWebDriver('ZZZ Kamal');
+        $hire = Hire::create([
+            'driver_id' => $nimal->id, 'tour_type' => 'drop_pickup', 'payment_type' => 'cash',
+            'start_time' => now(), 'hire_full_value' => 5000, 'our_hire_value' => 3500,
+        ]);
+        HireExpense::create(['driver_id' => $nimal->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+        HireExpense::create(['driver_id' => $kamal->id, 'category' => 'fuel', 'amount' => 300]);
+        expensesWebAdmin();
+
+        $response = $this->get('/admin/expenses');
+
+        $response->assertSeeInOrder(['With Hire — Full Calculation', 'ZZZ Nimal', 'Rs. 500.00', 'With Hire', 'Rs. 500.00']);
+        $response->assertSeeInOrder(['Without Hire — Full Calculation', 'ZZZ Kamal', 'Rs. 300.00', 'Without Hire', 'Rs. 300.00']);
     });
 });

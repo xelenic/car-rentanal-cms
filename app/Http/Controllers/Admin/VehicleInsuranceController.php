@@ -75,6 +75,15 @@ class VehicleInsuranceController extends Controller implements HasMiddleware
             'monthsByYear' => $periods['months_by_year'],
             'recordCount' => (clone $totalsQuery)->count(),
             'totalCost' => round((float) (clone $totalsQuery)->sum('cost'), 2),
+            // The Total Cost card's own "full calculation" breakdown — same
+            // filtered set, grouped by vehicle.
+            'costByVehicle' => (clone $totalsQuery)
+                ->join('vehicles', 'vehicles.id', '=', 'vehicle_maintenance_records.vehicle_id')
+                ->selectRaw('vehicles.model as model, SUM(vehicle_maintenance_records.cost) as total')
+                ->groupBy('vehicles.model')
+                ->orderByDesc('total')
+                ->pluck('total', 'model')
+                ->map(fn ($amount) => round((float) $amount, 2)),
         ]);
     }
 

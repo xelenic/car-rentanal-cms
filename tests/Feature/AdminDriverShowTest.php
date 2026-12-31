@@ -205,6 +205,135 @@ describe('the summary cards', function () {
     });
 });
 
+describe('the summary cards\' full-calculation modals', function () {
+    it('makes every summary card clickable, opening its own modal', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        foreach ([
+            'modal-driver-full-value', 'modal-driver-our-value', 'modal-driver-commission',
+            'modal-driver-credit-hires', 'modal-driver-expenses', 'modal-driver-salary',
+            'modal-driver-deposit', 'modal-driver-to-be-deposited',
+        ] as $modalId) {
+            $response->assertSee('data-bs-target="#'.$modalId.'"', false);
+            $response->assertSee('id="'.$modalId.'"', false);
+        }
+    });
+
+    it('shows how Total Full Hire Value, Our Hire Value and Commission are derived from each other', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 1500, 'our_hire_value' => 1000]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder(['Total Full Hire Value — Full Calculation', 'Our Hire Value', 'Rs. 1,000.00', '+ Total Commission', 'Rs. 500.00', 'Rs. 1,500.00']);
+        $response->assertSeeInOrder(['Our Hire Value — Full Calculation', 'Total Full Hire Value', 'Rs. 1,500.00', '− Total Commission', '-Rs. 500.00', 'Rs. 1,000.00']);
+        $response->assertSeeInOrder(['Total Commission — Full Calculation', 'Rs. 1,500.00', '− Our Hire Value', '-Rs. 1,000.00', 'Rs. 500.00']);
+    });
+
+    it('shows the Credit Hires modal\'s paid + pending = total breakdown', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $paid = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        HirePayment::create(['hire_id' => $paid->id, 'amount' => 4000, 'paid_at' => '2026-09-15']);
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-12 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 2000, 'our_hire_value' => 1500]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder([
+            'Credit Hires — Full Calculation',
+            'Rs. 4,000.00', '+ Pending — not yet settled', 'Rs. 2,000.00',
+            'Credit Hires', 'Rs. 6,000.00',
+        ]);
+    });
+
+    it('shows the Total Expenses modal\'s full category breakdown, including categories that don\'t affect salary or deposit', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        test()->travelTo(Carbon::parse('2026-09-16 12:00:00'));
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'fuel', 'amount' => 200]);
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'repair', 'amount' => 300]);
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'emergency', 'amount' => 50]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder([
+            'Total Expenses — Full Calculation',
+            'Fuel', 'Rs. 200.00',
+            'Vehicle Repair', 'Rs. 300.00',
+            'Emergency', 'Rs. 50.00',
+            'Total Expenses', 'Rs. 550.00',
+        ]);
+    });
+
+    it('shows the Driver Salary modal\'s full chain down to Net Salary Payable', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 1500, 'our_hire_value' => 1000]);
+        HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 200]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=salary');
+
+        $response->assertSeeInOrder([
+            'Driver Salary — Full Calculation',
+            'Rs. 1,000.00', // Our Hire Value
+            'Fuel', '-Rs. 200.00',
+            'Net Before Salary', 'Rs. 800.00',
+            '&times; 20%', 'Rs. 160.00',
+            'Net Salary Payable', 'Rs. 160.00',
+            'Not yet finalized',
+        ], false);
+    });
+
+    it('shows the finalized amount, not the live figure, once payroll has been made', function () {
+        driverShowAdmin(['drivers.view', 'payroll.manage']);
+        $driver = driverShowDriver();
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 1500, 'our_hire_value' => 1000]);
+        $this->post("/admin/drivers/{$driver->id}/payroll", ['year' => 2026, 'month' => 9, 'manual_adjustment' => 50]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=salary');
+
+        $response->assertSee('This month\'s payroll has been finalized at', false);
+        $response->assertSee('manual adjustment of Rs. 50.00');
+    });
+
+    it('shows the Driver Deposit Amount modal\'s full chain', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 5000, 'our_hire_value' => 3500]);
+        HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 1000]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder([
+            'Driver Deposit Amount — Full Calculation',
+            'Total Full Hire Value', 'Rs. 5,000.00',
+            'Credit Hires', '-Rs. 0.00',
+            'Salary-deductible expenses', '-Rs. 1,000.00',
+            'Driver Deposit Amount', 'Rs. 4,000.00',
+        ]);
+    });
+
+    it('shows the To Be Deposited modal\'s deposit-minus-transferred chain', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 5000, 'our_hire_value' => 3500]);
+        DriverDepositTransfer::create(['driver_id' => $driver->id, 'year' => 2026, 'month' => 9, 'amount' => 1500, 'slip_path' => 'deposit-slips/zzz.jpg']);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder([
+            'To Be Deposited — Full Calculation',
+            'Driver Deposit Amount', 'Rs. 5,000.00',
+            'Already Transferred', '-Rs. 1,500.00',
+            'To Be Deposited', 'Rs. 3,500.00',
+        ]);
+    });
+});
+
 it('lists only the selected driver\'s hires for the selected month', function () {
     driverShowAdmin();
     $driver = driverShowDriver();
@@ -570,8 +699,10 @@ it('shows the month\'s salary calculation, with only salary-deductible expenses 
     $response->assertSee('20% Driver Salary');
     $response->assertSee('Rs. 160.00');   // 20% of 800
     $response->assertSee('Net Salary Payable');
-    // 'repair' isn't a salary-deductible category, so it's excluded from this breakdown.
-    $response->assertDontSee('Vehicle Repair');
+    // 'repair' isn't a salary-deductible category, so it's excluded from the
+    // salary calculation itself (it still shows up in the Total Expenses
+    // card's own all-category modal, which is a separate, honest breakdown).
+    $response->assertViewHas('periodSalary', fn ($periodSalary) => ! array_key_exists('repair', $periodSalary['expenses_by_category']));
 });
 
 it('adds the Rs. 5,000 Seniority Allowance once a driver has completed 12 months of service', function () {
@@ -662,12 +793,14 @@ it('defaults to the Earnings tab, and switches to Expenses only when asked', fun
 
     $default = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
     $default->assertOk()->assertViewHas('tab', 'earnings');
-    // The category badge only ever appears in the Expenses tab's own table,
-    // unlike the amount, which the all-time stat tile also shows.
-    $default->assertDontSee('Fuel');
+    // The Expenses tab's own category sub-tabs only render when that tab is
+    // active — unlike the Total Expenses card's modal (above every tab
+    // alike), which names every category regardless.
+    $default->assertDontSee('tab-expense-cat-fuel', false);
 
     $expensesTab = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=expenses');
     $expensesTab->assertOk()->assertViewHas('tab', 'expenses');
+    $expensesTab->assertSee('tab-expense-cat-fuel', false);
     $expensesTab->assertSee('Fuel');
     $expensesTab->assertSee('Rs. 1,234.00');
 });

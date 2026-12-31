@@ -6,39 +6,45 @@
 @section('content')
     <div class="row row-cols-1 row-cols-md-3 g-2 mb-2">
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-revenue-full-value">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fef6e7; color: #eda100;">
                         <i class="bi bi-cash-coin"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Full Value &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Full Value &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-revenue-commission">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #eafbf3; color: #1baf7a;">
                         <i class="bi bi-graph-up-arrow"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Commission &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Commission &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['commission_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-revenue-net">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fdeef3; color: #e87ba4;">
                         <i class="bi bi-piggy-bank"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Net Revenue &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Net Revenue &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['net_revenue'], 2) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">after Rs. {{ number_format($summary['maintenance_total'], 2) }} maintenance</div>
                     </div>
@@ -46,6 +52,86 @@
             </div>
         </div>
     </div>
+
+    @push('styles')
+        <style>
+            .profit-card-clickable { cursor: pointer; }
+        </style>
+    @endpush
+
+    <x-modal id="modal-revenue-full-value" title="Total Full Value — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($rows->filter(fn ($row) => $row['hire_full_value_total'] > 0) as $row)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $row['vehicle']->model }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($row['hire_full_value_total'], 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No hires this month.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Full Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every vehicle's own hire full value this month, added up across the whole fleet.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-revenue-commission" title="Total Commission — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($rows->filter(fn ($row) => $row['commission_total'] != 0) as $row)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $row['vehicle']->model }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($row['commission_total'], 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No hires this month.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Commission</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['commission_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Each vehicle's own hire full value less its our hire value, added up — the company's own margin
+                across the whole fleet this month.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-revenue-net" title="Net Revenue — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Commission</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['commission_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Maintenance Cost</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($summary['maintenance_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Net Revenue</span>
+                <span class="fw-bold {{ $summary['net_revenue'] < 0 ? 'text-danger' : '' }}" style="font-size: 1.1rem;">
+                    {{ $summary['net_revenue'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($summary['net_revenue']), 2) }}
+                </span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Total Commission (Rs. {{ number_format($summary['commission_total'], 2) }})
+                − Maintenance Cost (Rs. {{ number_format($summary['maintenance_total'], 2) }})
+                = {{ $summary['net_revenue'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($summary['net_revenue']), 2) }}, across the whole fleet this month.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <div class="card border-0 mb-2">
         <div class="card-header">

@@ -12,54 +12,66 @@
 @endsection
 
 @section('content')
+    @php
+        $driversCommissionTotal = round($summary['hire_full_value_total'] - $summary['our_hire_value_total'], 2);
+    @endphp
+
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-2 mb-2">
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-drivers-our-value">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #eef2ff; color: #4f46e5;">
                         <i class="bi bi-cash-stack"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Our Hire Value &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Our Hire Value &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-drivers-full-value">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #eff6ff; color: #2563eb;">
                         <i class="bi bi-cash-coin"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Full Value &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Full Value &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-drivers-expenses">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fef2f2; color: #dc2626;">
                         <i class="bi bi-receipt"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Expenses &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Expenses &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['expenses_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-drivers-salary">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #ecfdf5; color: #059669;">
                         <i class="bi bi-wallet2"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Driver Salary &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Driver Salary &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['salary'], 2) }}</div>
                         @if ($summary['advance_deduction_total'] > 0 || $summary['carryover_deduction_total'] > 0 || $summary['arrears_deduction_total'] > 0)
                             <div class="text-danger" style="font-size: .7rem;">
@@ -80,19 +92,181 @@
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-drivers-profit">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fdf4ff; color: #a21caf;">
                         <i class="bi bi-piggy-bank"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">My Profit &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">My Profit &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['profit'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    @push('styles')
+        <style>
+            .profit-card-clickable { cursor: pointer; }
+        </style>
+    @endpush
+
+    <x-modal id="modal-drivers-our-value" title="Total Our Hire Value — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Full Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Commission</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($driversCommissionTotal, 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Our Hire Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Total Full Value (Rs. {{ number_format($summary['hire_full_value_total'], 2) }})
+                − Commission (Rs. {{ number_format($driversCommissionTotal, 2) }})
+                = Rs. {{ number_format($summary['our_hire_value_total'], 2) }} — what feeds driver salary below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-drivers-full-value" title="Total Full Value — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Our Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Commission</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($driversCommissionTotal, 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Full Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Our Hire Value (Rs. {{ number_format($summary['our_hire_value_total'], 2) }})
+                + Commission (Rs. {{ number_format($driversCommissionTotal, 2) }})
+                = Rs. {{ number_format($summary['hire_full_value_total'], 2) }} — the full amount charged to customers this month, across every driver.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-drivers-expenses" title="Total Expenses — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @foreach ($summary['expenses_by_category'] as $category => $amount)
+                @if ($amount > 0)
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span style="font-size: .85rem;">{{ \App\Models\HireExpense::CATEGORIES[$category] ?? ucfirst($category) }}</span>
+                        <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                    </div>
+                @endif
+            @endforeach
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Expenses</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['expenses_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every driver's fuel, highway, food, room, and parking expenses logged this month — the categories
+                that count against driver salary below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-drivers-salary" title="Total Driver Salary — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Our Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Total Expenses</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($summary['expenses_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-semibold">Net Before Salary</span>
+                <span class="fw-semibold">Rs. {{ number_format($summary['net_before_salary'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">&times; {{ $summary['salary_percentage'] }}%</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['salary'], 2) }}</span>
+            </div>
+            @if ($summary['advance_deduction_total'] > 0)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Less: Salary Advance Deductions</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($summary['advance_deduction_total'], 2) }}</span>
+                </div>
+            @endif
+            @if ($summary['carryover_deduction_total'] > 0)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Less: Carried Over from Last Month</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($summary['carryover_deduction_total'], 2) }}</span>
+                </div>
+            @endif
+            @if ($summary['arrears_deduction_total'] > 0)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">Less: Arrears Loan Deductions</span>
+                    <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($summary['arrears_deduction_total'], 2) }}</span>
+                </div>
+            @endif
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Driver Salary</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['salary'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                The card shows the raw {{ $summary['salary_percentage'] }}% cut across every driver combined — before
+                advance, carryover, or arrears deductions (shown above when any apply). Net payable after those is
+                Rs. {{ number_format($summary['net_salary_payable'], 2) }}, same as shown on the card itself.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-drivers-profit" title="My Profit — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Net Before Salary</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['net_before_salary'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Total Driver Salary</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($summary['salary'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">My Profit</span>
+                <span class="fw-bold {{ $summary['profit'] < 0 ? 'text-danger' : '' }}" style="font-size: 1.1rem;">
+                    {{ $summary['profit'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($summary['profit']), 2) }}
+                </span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Net Before Salary (Rs. {{ number_format($summary['net_before_salary'], 2) }})
+                − Driver Salary (Rs. {{ number_format($summary['salary'], 2) }})
+                = {{ $summary['profit'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($summary['profit']), 2) }}.
+                A narrower figure than the dashboard's Total Profit — it doesn't take off this month's leasing
+                installments or vehicle repair costs.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <div class="card border-0">
         <div class="card-header">

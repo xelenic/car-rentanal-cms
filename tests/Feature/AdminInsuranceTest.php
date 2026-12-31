@@ -190,3 +190,33 @@ describe('deleting an insurance record from the admin panel', function () {
         expect(VehicleMaintenanceRecord::count())->toBe(1);
     });
 });
+
+describe('the Total Cost card\'s full-calculation modal', function () {
+    it('is clickable, opening its own modal', function () {
+        insuranceAdmin();
+
+        $response = $this->get('/admin/insurance');
+
+        $response->assertSee('data-bs-target="#modal-insurance-total-cost"', false);
+        $response->assertSee('id="modal-insurance-total-cost"', false);
+    });
+
+    it('breaks the total down by vehicle', function () {
+        insuranceAdmin();
+        $prius = insuranceVehicle('ZZZ Prius');
+        $axio = insuranceVehicle('ZZZ Axio');
+        $driver = insuranceDriver();
+        VehicleMaintenanceRecord::create([
+            'vehicle_id' => $prius->id, 'driver_id' => $driver->id, 'type' => 'insurance',
+            'cost' => 5000, 'recorded_at' => '2026-09-10', 'bill_path' => 'x.jpg',
+        ]);
+        VehicleMaintenanceRecord::create([
+            'vehicle_id' => $axio->id, 'driver_id' => $driver->id, 'type' => 'insurance',
+            'cost' => 3000, 'recorded_at' => '2026-09-12', 'bill_path' => 'y.jpg',
+        ]);
+
+        $response = $this->get('/admin/insurance');
+
+        $response->assertSeeInOrder(['Total Cost — Full Calculation', 'ZZZ Prius', 'Rs. 5,000.00', 'ZZZ Axio', 'Rs. 3,000.00', 'Total Cost', 'Rs. 8,000.00']);
+    });
+});

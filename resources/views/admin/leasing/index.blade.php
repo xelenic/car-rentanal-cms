@@ -27,26 +27,30 @@
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-leasing-loan-amount">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fdeee7; color: #c95a26;">
                         <i class="bi bi-cash-stack"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Loan Amount</div>
+                        <div class="text-muted small">Total Loan Amount
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['loan_amount_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-leasing-monthly-installment">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #e6f7f1; color: #158f66;">
                         <i class="bi bi-calendar-check"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Monthly Installments</div>
+                        <div class="text-muted small">Monthly Installments
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['monthly_installment_total'], 2) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">Active records only</div>
                     </div>
@@ -54,13 +58,15 @@
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-leasing-balance-remaining">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fef3e0; color: #b3810a;">
                         <i class="bi bi-hourglass-split"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Balance Remaining</div>
+                        <div class="text-muted small">Balance Remaining
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['balance_remaining_total'], 2) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">Active records only</div>
                     </div>
@@ -68,6 +74,84 @@
             </div>
         </div>
     </div>
+
+    @push('styles')
+        <style>
+            .profit-card-clickable { cursor: pointer; }
+        </style>
+    @endpush
+
+    <x-modal id="modal-leasing-loan-amount" title="Total Loan Amount — Full Calculation">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($loanAmountByVehicle as $model => $amount)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $model }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No leasing or loan records yet.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Loan Amount</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['loan_amount_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every leasing and loan record's own original amount, by vehicle, added up — every record
+                regardless of status, and regardless of the filters below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-leasing-monthly-installment" title="Monthly Installments — Full Calculation">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($monthlyInstallmentByVehicle as $model => $amount)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $model }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No active leasing or loan records.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Monthly Installments</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['monthly_installment_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every active record's own monthly installment, by vehicle, added up — only records with status
+                "Active", regardless of the filters below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-leasing-balance-remaining" title="Balance Remaining — Full Calculation">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($balanceRemainingByVehicle as $model => $amount)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $model }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No active leasing or loan records.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Balance Remaining</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['balance_remaining_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every active record's own remaining balance, by vehicle, added up — reduced each time a
+                settlement is recorded against it.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <div class="card border-0">
         <div class="card-header">

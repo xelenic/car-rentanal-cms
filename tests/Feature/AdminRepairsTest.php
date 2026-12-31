@@ -331,3 +331,32 @@ describe('editing a repair record from the admin panel', function () {
         expect(ProfitCalculator::repairCostTotalFor(2026, 10))->toBe(777.0);
     });
 });
+
+describe('the Total Cost card\'s full-calculation modal', function () {
+    it('is clickable, opening its own modal', function () {
+        repairsAdmin();
+
+        $response = $this->get('/admin/repairs');
+
+        $response->assertSee('data-bs-target="#modal-repairs-total-cost"', false);
+        $response->assertSee('id="modal-repairs-total-cost"', false);
+    });
+
+    it('breaks the total down by record type, matching the current filter', function () {
+        repairsAdmin();
+        $vehicle = repairsVehicle();
+        $driver = repairsDriver();
+        VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair',
+            'cost' => 500, 'recorded_at' => '2026-09-10', 'bill_path' => 'x.jpg',
+        ]);
+        VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'service',
+            'cost' => 300, 'recorded_at' => '2026-09-12', 'bill_path' => 'y.jpg',
+        ]);
+
+        $response = $this->get('/admin/repairs');
+
+        $response->assertSeeInOrder(['Total Cost — Full Calculation', 'Vehicle Repair', 'Rs. 500.00', 'Vehicle Service', 'Rs. 300.00', 'Total Cost', 'Rs. 800.00']);
+    });
+});

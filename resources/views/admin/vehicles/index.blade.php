@@ -14,39 +14,45 @@
 @section('content')
     <div class="row row-cols-1 row-cols-md-3 g-2 mb-2">
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-vehicles-full-value">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #eff6ff; color: #2563eb;">
                         <i class="bi bi-cash-coin"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Full Value &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Full Value &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-vehicles-our-value">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #eef2ff; color: #4f46e5;">
                         <i class="bi bi-cash-stack"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Our Hire Value &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Our Hire Value &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-vehicles-credit-hires">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #f3effe; color: #7c5cdb;">
                         <i class="bi bi-credit-card"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Credit Hires &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total Credit Hires &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['credit_hire_value_total'], 2) }}</div>
                         <div style="font-size: .68rem;">
                             <span class="text-success">Paid: Rs. {{ number_format($summary['credit_hire_paid_total'], 2) }}</span>
@@ -57,6 +63,90 @@
             </div>
         </div>
     </div>
+
+    @push('styles')
+        <style>
+            .profit-card-clickable { cursor: pointer; }
+        </style>
+    @endpush
+
+    <x-modal id="modal-vehicles-full-value" title="Total Full Value — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($vehicles as $vehicle)
+                @php $vehicleTotal = $hireTotalsByVehicle->get($vehicle->id)['hire_full_value_total'] ?? 0.0; @endphp
+                @if ($vehicleTotal > 0)
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span style="font-size: .85rem;">{{ $vehicle->model }}</span>
+                        <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($vehicleTotal, 2) }}</span>
+                    </div>
+                @endif
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No hires this month.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Full Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every vehicle's own hire full value this month, added up — scoped to this page's vehicles only
+                (see the pagination below), not the whole fleet.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-vehicles-our-value" title="Total Our Hire Value — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($vehicles as $vehicle)
+                @php $vehicleTotal = $hireTotalsByVehicle->get($vehicle->id)['our_hire_value_total'] ?? 0.0; @endphp
+                @if ($vehicleTotal > 0)
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span style="font-size: .85rem;">{{ $vehicle->model }}</span>
+                        <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($vehicleTotal, 2) }}</span>
+                    </div>
+                @endif
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No hires this month.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Our Hire Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every vehicle's own "our hire value" this month, added up — scoped to this page's vehicles only
+                (see the pagination below), not the whole fleet.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-vehicles-credit-hires" title="Total Credit Hires — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span class="text-success" style="font-size: .85rem;">Paid</span>
+                <span class="text-success fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['credit_hire_paid_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span class="text-danger" style="font-size: .85rem;">Pending</span>
+                <span class="text-danger fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($summary['credit_hire_pending_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Credit Hires</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($summary['credit_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every hire paid on credit this month, across this page's vehicles. Paid has already been settled
+                via a recorded payment; Pending hasn't yet.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <div class="card border-0">
         <div class="card-header">

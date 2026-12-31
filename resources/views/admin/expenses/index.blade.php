@@ -6,13 +6,15 @@
 @section('content')
     <div class="row row-cols-1 row-cols-md-3 g-2 mb-2">
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-expenses-total">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fdeee7; color: #c95a26;">
                         <i class="bi bi-receipt"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total Expenses</div>
+                        <div class="text-muted small">Total Expenses
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($totalExpenses, 2) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">{{ number_format($recordCount) }} record{{ $recordCount === 1 ? '' : 's' }}</div>
                     </div>
@@ -20,26 +22,30 @@
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-expenses-with-hire">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #eaf2fc; color: #2a78d6;">
                         <i class="bi bi-journal-check"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">With Hire</div>
+                        <div class="text-muted small">With Hire
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($withHireTotal, 2) }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col">
-            <div class="card border-0">
+            <div class="card border-0 profit-card-clickable" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#modal-expenses-without-hire">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fdeee4; color: #b5551a;">
                         <i class="bi bi-person-badge"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Without Hire</div>
+                        <div class="text-muted small">Without Hire
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($withoutHireTotal, 2) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">Logged directly by driver</div>
                     </div>
@@ -47,6 +53,82 @@
             </div>
         </div>
     </div>
+
+    @push('styles')
+        <style>
+            .profit-card-clickable { cursor: pointer; }
+        </style>
+    @endpush
+
+    <x-modal id="modal-expenses-total" title="Total Expenses — Full Calculation">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($byCategory as $category => $amount)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $categories[$category] ?? ucfirst($category) }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No expenses match the current filter.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Expenses</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($totalExpenses, 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every expense matching the current filter, by category — With Hire (Rs. {{ number_format($withHireTotal, 2) }})
+                + Without Hire (Rs. {{ number_format($withoutHireTotal, 2) }}) = Rs. {{ number_format($totalExpenses, 2) }}.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-expenses-with-hire" title="With Hire — Full Calculation">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($byDriver->filter(fn ($row) => $row['total'] - $row['without_hire_total'] > 0) as $row)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $row['driver']->name }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($row['total'] - $row['without_hire_total'], 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No expenses tied to a hire match the current filter.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">With Hire</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($withHireTotal, 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every expense tied to a specific hire, by the driver who logged it, added up.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-expenses-without-hire" title="Without Hire — Full Calculation">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($byDriver->filter(fn ($row) => $row['without_hire_total'] > 0) as $row)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $row['driver']->name }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($row['without_hire_total'], 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No expenses logged without a hire match the current filter.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Without Hire</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($withoutHireTotal, 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every expense logged directly by a driver, not tied to any hire, by driver, added up.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <div class="card border-0 mb-2">
         <div class="card-header">

@@ -36,13 +36,16 @@
 @section('content')
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-2 mb-2" id="my-expenses-cards">
         <div class="col">
-            <div class="card border-0 h-100" id="card-hire-profit">
+            <div class="card border-0 h-100 profit-card-clickable" id="card-hire-profit" role="button" tabindex="0"
+                data-bs-toggle="modal" data-bs-target="#modal-hire-profit-breakdown">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #eaf2fc; color: #2a78d6;">
                         <i class="bi bi-graph-up"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Profit From Hires</div>
+                        <div class="text-muted small">Profit From Hires
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold {{ $profitBeforeExpenses < 0 ? 'text-danger' : '' }}">{{ $money($profitBeforeExpenses) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">Same as the dashboard's Total Profit</div>
                     </div>
@@ -50,13 +53,16 @@
             </div>
         </div>
         <div class="col">
-            <div class="card border-0 h-100" id="card-other-income">
+            <div class="card border-0 h-100 profit-card-clickable" id="card-other-income" role="button" tabindex="0"
+                data-bs-toggle="modal" data-bs-target="#modal-other-income-breakdown">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #e8f6ee; color: #15803d;">
                         <i class="bi bi-cash-coin"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Other Income &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Other Income &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold text-success">{{ $money($otherIncomeTotal) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">{{ number_format($otherIncomeCount) }} {{ $otherIncomeCount === 1 ? 'entry' : 'entries' }}</div>
                     </div>
@@ -64,13 +70,16 @@
             </div>
         </div>
         <div class="col">
-            <div class="card border-0 h-100" id="card-other-company-revenue">
+            <div class="card border-0 h-100 profit-card-clickable" id="card-other-company-revenue" role="button" tabindex="0"
+                data-bs-toggle="modal" data-bs-target="#modal-other-company-revenue-breakdown">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #eef2ff; color: #4338ca;">
                         <i class="bi bi-building"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Other Company Revenue &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Other Company Revenue &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold text-success">{{ $money($otherCompanyRevenueTotal) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">{{ number_format($otherCompanyRevenueCount) }} {{ $otherCompanyRevenueCount === 1 ? 'entry' : 'entries' }}</div>
                     </div>
@@ -78,13 +87,16 @@
             </div>
         </div>
         <div class="col">
-            <div class="card border-0 h-100" id="card-total-expenses">
+            <div class="card border-0 h-100 profit-card-clickable" id="card-total-expenses" role="button" tabindex="0"
+                data-bs-toggle="modal" data-bs-target="#modal-total-expenses-breakdown">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="stat-icon" style="background: #fdeee7; color: #c95a26;">
                         <i class="bi bi-wallet2"></i>
                     </div>
                     <div>
-                        <div class="text-muted small">Total My Expenses &middot; {{ $periodLabel }}</div>
+                        <div class="text-muted small">Total My Expenses &middot; {{ $periodLabel }}
+                            <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                        </div>
                         <div class="fs-5 fw-bold">{{ $money($total) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">{{ number_format($recordCount) }} record{{ $recordCount === 1 ? '' : 's' }}</div>
                     </div>
@@ -571,6 +583,112 @@
             <div class="form-text mt-2">Renaming a category renames it on every expense filed under it. A category can only be deleted once nothing is filed under it.</div>
         </x-modal>
     @endcanany
+
+    <x-modal id="modal-hire-profit-breakdown" title="Profit From Hires — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Our Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($profitBreakdown['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Drivers' Hire Expenses</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($profitBreakdown['expenses_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Driver Salary ({{ $profitBreakdown['salary_percentage'] }}%)</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($profitBreakdown['salary_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Leasing Installments</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($profitBreakdown['leasing_installment_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Vehicle Repair Cost</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($profitBreakdown['repair_cost_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Profit From Hires</span>
+                <span class="fw-bold {{ $profitBeforeExpenses < 0 ? 'text-danger' : '' }}" style="font-size: 1.1rem;">{{ $money($profitBeforeExpenses) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                The same figure as the dashboard's Total Profit — what hires alone earned the company this month,
+                before counting your own other income or expenses below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-other-income-breakdown" title="Other Income — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($otherIncomeEntries as $entry)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $entry->title }} &middot; {{ $entry->income_date->format('M j') }}</span>
+                    <span class="fw-semibold text-success" style="font-size: .85rem;">Rs. {{ number_format($entry->amount, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No other income recorded for {{ $periodLabel }}.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Other Income</span>
+                <span class="fw-bold text-success" style="font-size: 1.1rem;">Rs. {{ number_format($otherIncomeTotal, 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every other income entry logged this month, added together — counts toward My Profit below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-other-company-revenue-breakdown" title="Other Company Revenue — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($otherCompanyRevenueEntries as $entry)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $entry->hire }} &middot; {{ $entry->revenue_date->format('M j') }}</span>
+                    <span class="fw-semibold text-success" style="font-size: .85rem;">Rs. {{ number_format($entry->balance, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No other company revenue recorded for {{ $periodLabel }}.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Other Company Revenue</span>
+                <span class="fw-bold text-success" style="font-size: 1.1rem;">Rs. {{ number_format($otherCompanyRevenueTotal, 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Each entry's own Balance (entered by hand, independent of its full or credited amount) — what
+                actually counts as realized revenue here, and toward My Profit below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-total-expenses-breakdown" title="Total My Expenses — Full Calculation ({{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($byCategory as $category => $amount)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $categories[$category] ?? ucfirst($category) }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($amount, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No expenses recorded for {{ $periodLabel }}.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total My Expenses</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($total, 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every one of your own expenses logged this month, by category — reduces My Profit below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <x-modal id="modal-my-profit-breakdown" title="My Profit — Full Calculation ({{ $periodLabel }})">
         <div class="d-flex flex-column gap-2" id="my-profit-breakdown">

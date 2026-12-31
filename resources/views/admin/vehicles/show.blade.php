@@ -47,21 +47,25 @@
                 'label' => 'Total Full Value', 'value' => $periodSummary['hire_full_value_total'],
                 'icon' => 'cash-coin', 'bg' => '#fef6e7', 'fg' => '#eda100',
                 'caption' => $periodSummary['hire_count'].' '.\Illuminate\Support\Str::plural('hire', $periodSummary['hire_count']),
+                'modal' => 'modal-vehicle-full-value',
             ],
             [
                 'label' => 'Our Hire Value', 'value' => $periodSummary['our_hire_value_total'],
                 'icon' => 'building', 'bg' => '#eff6ff', 'fg' => '#2563eb',
                 'caption' => 'Full value less commission',
+                'modal' => 'modal-vehicle-our-value',
             ],
             [
                 'label' => 'Total Commission', 'value' => $periodSummary['commission_total'],
                 'icon' => 'graph-up-arrow', 'bg' => '#eafbf3', 'fg' => '#1baf7a',
                 'caption' => null,
+                'modal' => 'modal-vehicle-commission',
             ],
             [
                 'label' => 'Credit Hires', 'value' => $periodSummary['credit_hire_value_total'],
                 'icon' => 'credit-card', 'bg' => '#f3effe', 'fg' => '#7c5cdb',
                 'caption' => null,
+                'modal' => 'modal-vehicle-credit-hires',
                 'breakdown' => [
                     'paid' => 'Paid Rs. '.number_format($periodSummary['credit_hire_paid_total'], 2),
                     'pending' => 'Pending Rs. '.number_format($periodSummary['credit_hire_pending_total'], 2),
@@ -71,13 +75,19 @@
                 'label' => 'Maintenance Cost', 'value' => $periodSummary['maintenance_total'],
                 'icon' => 'tools', 'bg' => '#fdeee7', 'fg' => '#c95a26',
                 'caption' => null,
+                'modal' => 'modal-vehicle-maintenance',
             ],
             [
                 'label' => 'Net Revenue', 'value' => $periodSummary['net_revenue'],
                 'icon' => 'piggy-bank', 'bg' => '#fdeef3', 'fg' => '#e87ba4',
                 'caption' => 'After maintenance',
+                'modal' => 'modal-vehicle-net-revenue',
             ],
         ];
+
+        $periodMaintenanceRecords = $maintenanceRecords->filter(
+            fn ($record) => $record->recorded_at?->year === $selectedYear && $record->recorded_at?->month === $selectedMonth
+        )->values();
     @endphp
 
     <div class="d-flex align-items-center gap-1 text-muted mb-1" style="font-size: .8rem;">
@@ -88,13 +98,19 @@
     <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 mb-2" id="vehicle-summary-cards">
         @foreach ($vehicleSummaryCards as $card)
             <div class="col">
-                <div class="card border-0 h-100">
+                <div class="card border-0 h-100 {{ isset($card['modal']) ? 'profit-card-clickable' : '' }}"
+                    @if (isset($card['modal'])) role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#{{ $card['modal'] }}" @endif>
                     <div class="card-body vehicle-stat-card-body">
                         <div class="d-flex align-items-center gap-2 mb-1">
                             <div class="stat-icon vehicle-stat-icon" style="background: {{ $card['bg'] }}; color: {{ $card['fg'] }};">
                                 <i class="bi bi-{{ $card['icon'] }}"></i>
                             </div>
-                            <div class="text-muted vehicle-stat-label text-truncate">{{ $card['label'] }}</div>
+                            <div class="text-muted vehicle-stat-label text-truncate">
+                                {{ $card['label'] }}
+                                @isset($card['modal'])
+                                    <i class="bi bi-info-circle ms-1" title="Click for the full calculation"></i>
+                                @endisset
+                            </div>
                         </div>
                         <div class="vehicle-stat-value fw-bold {{ $card['value'] < 0 ? 'text-danger' : '' }}">
                             {{ $card['value'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($card['value']), 2) }}
@@ -112,6 +128,162 @@
             </div>
         @endforeach
     </div>
+
+    @push('styles')
+        <style>
+            .profit-card-clickable { cursor: pointer; }
+        </style>
+    @endpush
+
+    <x-modal id="modal-vehicle-full-value" title="Total Full Value — Full Calculation ({{ $vehicle->model }} &middot; {{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Our Hire Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Commission</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['commission_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Full Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Our Hire Value (Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }})
+                + Commission (Rs. {{ number_format($periodSummary['commission_total'], 2) }})
+                = Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }} across this vehicle's {{ $periodSummary['hire_count'] }} {{ \Illuminate\Support\Str::plural('hire', $periodSummary['hire_count']) }} this month.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-vehicle-our-value" title="Our Hire Value — Full Calculation ({{ $vehicle->model }} &middot; {{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Full Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Total Commission</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSummary['commission_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Our Hire Value</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Total Full Value (Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }})
+                − Commission (Rs. {{ number_format($periodSummary['commission_total'], 2) }})
+                = Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-vehicle-commission" title="Total Commission — Full Calculation ({{ $vehicle->model }} &middot; {{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Full Value</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Our Hire Value</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Total Commission</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['commission_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Total Full Value (Rs. {{ number_format($periodSummary['hire_full_value_total'], 2) }})
+                − Our Hire Value (Rs. {{ number_format($periodSummary['our_hire_value_total'], 2) }})
+                = Rs. {{ number_format($periodSummary['commission_total'], 2) }}.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-vehicle-credit-hires" title="Credit Hires — Full Calculation ({{ $vehicle->model }} &middot; {{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span class="text-success" style="font-size: .85rem;">Paid</span>
+                <span class="text-success fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['credit_hire_paid_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span class="text-danger" style="font-size: .85rem;">Pending</span>
+                <span class="text-danger fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['credit_hire_pending_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Credit Hires</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['credit_hire_value_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every hire on this vehicle paid on credit this month. Paid has already been settled via a
+                recorded payment; Pending hasn't yet.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-vehicle-maintenance" title="Maintenance Cost — Full Calculation ({{ $vehicle->model }} &middot; {{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            @forelse ($periodMaintenanceRecords as $record)
+                <div class="d-flex align-items-center justify-content-between">
+                    <span style="font-size: .85rem;">{{ $record->type_label }} &middot; {{ $record->recorded_at->format('M j') }}</span>
+                    <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($record->cost, 2) }}</span>
+                </div>
+            @empty
+                <div class="text-muted text-center py-2" style="font-size: .85rem;">No service, repair, parts, revenue license, or insurance costs recorded this month.</div>
+            @endforelse
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Maintenance Cost</span>
+                <span class="fw-bold" style="font-size: 1.1rem;">Rs. {{ number_format($periodSummary['maintenance_total'], 2) }}</span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Every service, repair, parts, revenue license, and insurance cost recorded against this vehicle
+                this month — reduces Net Revenue below.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal id="modal-vehicle-net-revenue" title="Net Revenue — Full Calculation ({{ $vehicle->model }} &middot; {{ $periodLabel }})">
+        <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Total Commission</span>
+                <span class="fw-semibold" style="font-size: .85rem;">Rs. {{ number_format($periodSummary['commission_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <span style="font-size: .85rem;">Less: Maintenance Cost</span>
+                <span class="text-danger" style="font-size: .85rem;">-Rs. {{ number_format($periodSummary['maintenance_total'], 2) }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between border-top pt-2">
+                <span class="fw-bold">Net Revenue</span>
+                <span class="fw-bold {{ $periodSummary['net_revenue'] < 0 ? 'text-danger' : '' }}" style="font-size: 1.1rem;">
+                    {{ $periodSummary['net_revenue'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($periodSummary['net_revenue']), 2) }}
+                </span>
+            </div>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+                Total Commission (Rs. {{ number_format($periodSummary['commission_total'], 2) }})
+                − Maintenance Cost (Rs. {{ number_format($periodSummary['maintenance_total'], 2) }})
+                = {{ $periodSummary['net_revenue'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($periodSummary['net_revenue']), 2) }}.
+            </div>
+        </div>
+        <x-slot:footer>
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </x-slot:footer>
+    </x-modal>
 
     <div class="card border-0 mb-2">
         <div class="card-header fw-semibold" style="font-size: .85rem;">Revenue Trend &middot; last {{ $trend->count() }} months</div>

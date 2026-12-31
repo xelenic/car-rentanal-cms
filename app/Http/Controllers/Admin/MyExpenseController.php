@@ -51,6 +51,13 @@ class MyExpenseController extends Controller implements HasMiddleware
 
         $report = MyExpenseReport::forMonth($year, $month);
 
+        // The full, unpaginated month's entries behind the Other Income and
+        // Other Company Revenue summary cards' own "full calculation"
+        // modals — independent of which tab is active, unlike $incomes/
+        // $revenues below which are only fetched for the tab on show.
+        $otherIncomeEntries = OtherIncome::query()->inMonth($year, $month)->orderByDesc('income_date')->get();
+        $otherCompanyRevenueEntries = OtherCompanyRevenue::query()->inMonth($year, $month)->orderByDesc('revenue_date')->get();
+
         // Only the tab on show is listed, and paged.
         $expenses = null;
         $filteredTotal = 0.0;
@@ -83,8 +90,10 @@ class MyExpenseController extends Controller implements HasMiddleware
             'filteredRevenueTotal' => $filteredRevenueTotal,
             'otherIncomeTotal' => $report['other_income_total'],
             'otherIncomeCount' => $report['other_income_count'],
+            'otherIncomeEntries' => $otherIncomeEntries,
             'otherCompanyRevenueTotal' => $report['other_company_revenue_total'],
             'otherCompanyRevenueCount' => $report['other_company_revenue_count'],
+            'otherCompanyRevenueEntries' => $otherCompanyRevenueEntries,
             'total' => $report['total'],
             'recordCount' => $report['record_count'],
             'byCategory' => $report['by_category'],

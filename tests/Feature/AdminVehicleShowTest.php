@@ -159,3 +159,81 @@ describe('the summary cards', function () {
         $response->assertSee('<option value="10" selected>October</option>', false);
     });
 });
+
+describe('the summary cards\' full-calculation modals', function () {
+    it('makes every card clickable, opening its own modal', function () {
+        vehicleShowAdmin();
+        $vehicle = vehicleShowVehicle();
+
+        $response = $this->get('/admin/vehicles/'.$vehicle->id);
+
+        $modals = [
+            'modal-vehicle-full-value', 'modal-vehicle-our-value', 'modal-vehicle-commission',
+            'modal-vehicle-credit-hires', 'modal-vehicle-maintenance', 'modal-vehicle-net-revenue',
+        ];
+        foreach ($modals as $modalId) {
+            $response->assertSee('data-bs-target="#'.$modalId.'"', false);
+            $response->assertSee('id="'.$modalId.'"', false);
+        }
+    });
+
+    it('shows how Total Full Value, Our Hire Value and Commission are derived from each other', function () {
+        vehicleShowAdmin();
+        $vehicle = vehicleShowVehicle();
+        vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 8000, 'our_hire_value' => 5500]);
+
+        $response = $this->get('/admin/vehicles/'.$vehicle->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder(['Total Full Value — Full Calculation', 'Rs. 5,500.00', 'Rs. 2,500.00', 'Rs. 8,000.00']);
+        $response->assertSeeInOrder(['Our Hire Value — Full Calculation', 'Rs. 8,000.00', '-Rs. 2,500.00', 'Rs. 5,500.00']);
+        $response->assertSeeInOrder(['Total Commission — Full Calculation', 'Rs. 8,000.00', '-Rs. 5,500.00', 'Rs. 2,500.00']);
+    });
+
+    it('shows the Credit Hires modal\'s paid + pending = total breakdown', function () {
+        vehicleShowAdmin();
+        $vehicle = vehicleShowVehicle();
+        $paid = vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        HirePayment::create(['hire_id' => $paid->id, 'amount' => 4000, 'paid_at' => '2026-09-15']);
+        vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-09-12 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 2000, 'our_hire_value' => 1500]);
+
+        $response = $this->get('/admin/vehicles/'.$vehicle->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder(['Credit Hires — Full Calculation', 'Rs. 4,000.00', 'Rs. 2,000.00', 'Rs. 6,000.00']);
+    });
+
+    it('lists this month\'s maintenance records in the Maintenance Cost modal', function () {
+        vehicleShowAdmin();
+        $vehicle = vehicleShowVehicle();
+        $driver = Driver::create([
+            'name' => 'ZZZ Driver', 'license' => 'ZZZ-DRV', 'contact_number' => '0770000000',
+            'email' => 'zzz.driver2@example.com', 'password' => bcrypt('testpass123'),
+        ]);
+        VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 400,
+            'recorded_at' => '2026-09-16', 'bill_path' => 'zzz-1.jpg',
+        ]);
+
+        $response = $this->get('/admin/vehicles/'.$vehicle->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder(['Maintenance Cost — Full Calculation', 'Vehicle Repair', 'Rs. 400.00', 'Maintenance Cost', 'Rs. 400.00']);
+    });
+
+    it('shows the Net Revenue modal\'s commission minus maintenance chain', function () {
+        vehicleShowAdmin();
+        $vehicle = vehicleShowVehicle();
+        $driver = Driver::create([
+            'name' => 'ZZZ Driver', 'license' => 'ZZZ-DRV', 'contact_number' => '0770000000',
+            'email' => 'zzz.driver3@example.com', 'password' => bcrypt('testpass123'),
+        ]);
+        vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 5000, 'our_hire_value' => 3500]);
+        VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 400,
+            'recorded_at' => '2026-09-16', 'bill_path' => 'zzz-1.jpg',
+        ]);
+
+        $response = $this->get('/admin/vehicles/'.$vehicle->id.'?year=2026&month=9');
+
+        // Commission 1,500 - maintenance 400 = 1,100.
+        $response->assertSeeInOrder(['Net Revenue — Full Calculation', 'Rs. 1,500.00', '-Rs. 400.00', 'Net Revenue', 'Rs. 1,100.00']);
+    });
+});

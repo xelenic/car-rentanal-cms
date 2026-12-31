@@ -2,8 +2,10 @@
 
 use App\Models\Driver;
 use App\Models\Hire;
+use App\Models\HireExpense;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -170,5 +172,80 @@ describe('the per-driver Seniority Allowance Amount', function () {
 
         $response->assertOk();
         $response->assertSeeInOrder(['Seniority Allowance', 'Rs. 7,500.00']);
+    });
+});
+
+describe('the summary cards\' full-calculation modals', function () {
+    beforeEach(function () {
+        test()->travelTo(Carbon::parse('2026-09-16 12:00:00'));
+    });
+
+    it('makes every card clickable, opening its own modal', function () {
+        driversWebAdmin();
+
+        $response = $this->get('/admin/drivers');
+
+        $modals = ['modal-drivers-our-value', 'modal-drivers-full-value', 'modal-drivers-expenses', 'modal-drivers-salary', 'modal-drivers-profit'];
+        foreach ($modals as $modalId) {
+            $response->assertSee('data-bs-target="#'.$modalId.'"', false);
+            $response->assertSee('id="'.$modalId.'"', false);
+        }
+    });
+
+    it('shows how Total Our Hire Value and Total Full Value are derived from each other', function () {
+        driversWebAdmin();
+        $driver = driversWebDriver();
+        Hire::create([
+            'driver_id' => $driver->id, 'tour_type' => 'drop_pickup', 'payment_type' => 'cash',
+            'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 10000, 'our_hire_value' => 7000,
+        ]);
+
+        $response = $this->get('/admin/drivers');
+
+        $response->assertSeeInOrder(['Total Our Hire Value — Full Calculation', 'Rs. 10,000.00', '-Rs. 3,000.00', 'Rs. 7,000.00']);
+        $response->assertSeeInOrder(['Total Full Value — Full Calculation', 'Rs. 7,000.00', 'Rs. 3,000.00', 'Rs. 10,000.00']);
+    });
+
+    it('shows the Total Expenses modal\'s deductible-category breakdown', function () {
+        driversWebAdmin();
+        $driver = driversWebDriver();
+        $hire = Hire::create([
+            'driver_id' => $driver->id, 'tour_type' => 'drop_pickup', 'payment_type' => 'cash',
+            'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 10000, 'our_hire_value' => 7000,
+        ]);
+        HireExpense::create(['hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 500]);
+
+        $response = $this->get('/admin/drivers');
+
+        $response->assertSeeInOrder(['Total Expenses — Full Calculation', 'Fuel', 'Rs. 500.00', 'Total Expenses', 'Rs. 500.00']);
+    });
+
+    it('shows the Total Driver Salary modal\'s chain down from Our Hire Value', function () {
+        driversWebAdmin();
+        $driver = driversWebDriver();
+        $hire = Hire::create([
+            'driver_id' => $driver->id, 'tour_type' => 'drop_pickup', 'payment_type' => 'cash',
+            'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 10000, 'our_hire_value' => 7000,
+        ]);
+        HireExpense::create(['hire_id' => $hire->id, 'category' => 'fuel', 'amount' => 1000]);
+
+        $response = $this->get('/admin/drivers');
+
+        // Net before salary = 7000 - 1000 = 6000; salary = 20% = 1200.
+        $response->assertSeeInOrder(['Total Driver Salary — Full Calculation', 'Rs. 7,000.00', '-Rs. 1,000.00', 'Rs. 6,000.00', '&times; 20%', 'Rs. 1,200.00'], false);
+    });
+
+    it('shows the My Profit modal\'s net-before-salary-minus-salary chain', function () {
+        driversWebAdmin();
+        $driver = driversWebDriver();
+        Hire::create([
+            'driver_id' => $driver->id, 'tour_type' => 'drop_pickup', 'payment_type' => 'cash',
+            'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 10000, 'our_hire_value' => 7000,
+        ]);
+
+        $response = $this->get('/admin/drivers');
+
+        // Net before salary = 7000; salary 20% = 1400; profit = 5600.
+        $response->assertSeeInOrder(['My Profit — Full Calculation', 'Rs. 7,000.00', '-Rs. 1,400.00', 'My Profit', 'Rs. 5,600.00']);
     });
 });
