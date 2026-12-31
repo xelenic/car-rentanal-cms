@@ -7,6 +7,10 @@ use App\Models\DriverDepositTransfer;
 use App\Models\DriverPayroll;
 use App\Models\Hire;
 use App\Models\HireExpense;
+use App\Models\HireLocation;
+use App\Models\HirePayment;
+use App\Models\Location;
+use App\Models\Package;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenanceRecord;
@@ -122,6 +126,21 @@ describe('the summary cards', function () {
         $response->assertSeeInOrder(['Credit Hires', 'Rs. 4,000.00']);
     });
 
+    it('splits this driver\'s Credit Hires card into paid vs. pending for the selected month', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $paid = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        HirePayment::create(['hire_id' => $paid->id, 'amount' => 4000, 'paid_at' => '2026-09-15']);
+        driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-12 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 2000, 'our_hire_value' => 1500]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertViewHas('periodSummary', fn (array $summary) => $summary['credit_hire_paid_total'] === 4000.0
+            && $summary['credit_hire_pending_total'] === 2000.0);
+        $response->assertSee('Paid Rs. 4,000.00');
+        $response->assertSee('Pending Rs. 2,000.00');
+    });
+
     it('show the month\'s driver salary, deposit amount and what\'s still to be deposited', function () {
         driverShowAdmin();
         $driver = driverShowDriver();
@@ -226,8 +245,8 @@ describe('the Earnings tab\'s hire rows', function () {
         driverShowAdmin();
         $driver = driverShowDriver();
         $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00']);
-        \App\Models\HireLocation::create(['hire_id' => $hire->id, 'role' => 'from', 'location_id' => \App\Models\Location::create(['name' => 'ZZZ Colombo Fort', 'latitude' => 6.9344, 'longitude' => 79.8428])->id]);
-        \App\Models\HireLocation::create(['hire_id' => $hire->id, 'role' => 'to', 'location_id' => \App\Models\Location::create(['name' => 'ZZZ Kandy', 'latitude' => 7.2906, 'longitude' => 80.6337])->id]);
+        HireLocation::create(['hire_id' => $hire->id, 'role' => 'from', 'location_id' => Location::create(['name' => 'ZZZ Colombo Fort', 'latitude' => 6.9344, 'longitude' => 79.8428])->id]);
+        HireLocation::create(['hire_id' => $hire->id, 'role' => 'to', 'location_id' => Location::create(['name' => 'ZZZ Kandy', 'latitude' => 7.2906, 'longitude' => 80.6337])->id]);
 
         $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
 
@@ -239,8 +258,8 @@ describe('the Earnings tab\'s hire rows', function () {
         driverShowAdmin();
         $driver = driverShowDriver();
         $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00', 'tour_type' => 'multi_day']);
-        \App\Models\HireLocation::create(['hire_id' => $hire->id, 'role' => 'stay', 'day_number' => 1, 'order' => 1, 'location_id' => \App\Models\Location::create(['name' => 'ZZZ Sigiriya', 'latitude' => 7.95, 'longitude' => 80.76])->id]);
-        \App\Models\HireLocation::create(['hire_id' => $hire->id, 'role' => 'stay', 'day_number' => 2, 'order' => 1, 'location_id' => \App\Models\Location::create(['name' => 'ZZZ Ella', 'latitude' => 6.87, 'longitude' => 81.05])->id]);
+        HireLocation::create(['hire_id' => $hire->id, 'role' => 'stay', 'day_number' => 1, 'order' => 1, 'location_id' => Location::create(['name' => 'ZZZ Sigiriya', 'latitude' => 7.95, 'longitude' => 80.76])->id]);
+        HireLocation::create(['hire_id' => $hire->id, 'role' => 'stay', 'day_number' => 2, 'order' => 1, 'location_id' => Location::create(['name' => 'ZZZ Ella', 'latitude' => 6.87, 'longitude' => 81.05])->id]);
 
         $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
 
@@ -251,7 +270,7 @@ describe('the Earnings tab\'s hire rows', function () {
     it('shows a package hire\'s destination as the package name', function () {
         driverShowAdmin();
         $driver = driverShowDriver();
-        $package = \App\Models\Package::create(['name' => 'ZZZ Hill Country Package', 'hours' => 24, 'price' => 5000]);
+        $package = Package::create(['name' => 'ZZZ Hill Country Package', 'hours' => 24, 'price' => 5000]);
         driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-15 10:00:00', 'tour_type' => 'package', 'package_id' => $package->id]);
 
         $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
@@ -609,6 +628,19 @@ it('shows the Salary tab\'s own Credit Hires amount and count for the selected m
 
     $response->assertOk();
     $response->assertSeeInOrder(['Credit Hires', 'Rs. 4,000.00', '2 hires']);
+});
+
+it('shows the Salary tab\'s own Credit Hires paid vs. pending split for the selected month', function () {
+    driverShowAdmin();
+    $driver = driverShowDriver();
+    $paid = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 1500]);
+    HirePayment::create(['hire_id' => $paid->id, 'amount' => 1500, 'paid_at' => '2026-09-15']);
+    driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-12 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 2500]);
+
+    $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9&tab=salary');
+
+    $response->assertOk();
+    $response->assertSeeInOrder(['Credit Hires', 'Rs. 4,000.00', '2 hires', 'Paid Rs. 1,500.00', 'Pending Rs. 2,500.00']);
 });
 
 it('says so when there are no hires to calculate salary from', function () {

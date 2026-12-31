@@ -62,6 +62,10 @@
                 'label' => 'Credit Hires', 'value' => $periodSummary['credit_hire_value_total'],
                 'icon' => 'credit-card', 'bg' => '#f3effe', 'fg' => '#7c5cdb',
                 'caption' => null,
+                'breakdown' => [
+                    'paid' => 'Paid Rs. '.number_format($periodSummary['credit_hire_paid_total'], 2),
+                    'pending' => 'Pending Rs. '.number_format($periodSummary['credit_hire_pending_total'], 2),
+                ],
             ],
             [
                 'label' => 'Maintenance Cost', 'value' => $periodSummary['maintenance_total'],
@@ -95,7 +99,14 @@
                         <div class="vehicle-stat-value fw-bold {{ $card['value'] < 0 ? 'text-danger' : '' }}">
                             {{ $card['value'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($card['value']), 2) }}
                         </div>
-                        <div class="text-muted vehicle-stat-caption text-truncate">{{ $card['caption'] }}</div>
+                        @isset($card['breakdown'])
+                            <div class="vehicle-stat-caption">
+                                <div class="text-success text-truncate">{{ $card['breakdown']['paid'] }}</div>
+                                <div class="text-danger text-truncate">{{ $card['breakdown']['pending'] }}</div>
+                            </div>
+                        @else
+                            <div class="text-muted vehicle-stat-caption text-truncate">{{ $card['caption'] }}</div>
+                        @endisset
                     </div>
                 </div>
             </div>

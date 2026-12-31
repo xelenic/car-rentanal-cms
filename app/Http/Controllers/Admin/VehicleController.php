@@ -70,10 +70,23 @@ class VehicleController extends Controller implements HasMiddleware
                 'credit_hire_value_total' => round((float) $group->where('payment_type', 'credit')->sum('hire_full_value'), 2),
             ]);
 
+        // Paid vs. pending across this same filtered set of credit hires —
+        // see Hire::paid_amount/balance_remaining (the figures behind the
+        // Hires page's "Claim Payment" vs. "Fully Paid" badge).
+        $creditHires = Hire::query()
+            ->whereIn('vehicle_id', $vehicleIds)
+            ->counted()
+            ->inMonth($selectedYear, $selectedMonth)
+            ->where('payment_type', 'credit')
+            ->with('payments')
+            ->get(['id', 'hire_full_value']);
+
         $summary = [
             'hire_full_value_total' => round((float) $hireTotalsByVehicle->sum('hire_full_value_total'), 2),
             'our_hire_value_total' => round((float) $hireTotalsByVehicle->sum('our_hire_value_total'), 2),
             'credit_hire_value_total' => round((float) $hireTotalsByVehicle->sum('credit_hire_value_total'), 2),
+            'credit_hire_paid_total' => round((float) $creditHires->sum('paid_amount'), 2),
+            'credit_hire_pending_total' => round((float) $creditHires->sum('balance_remaining'), 2),
         ];
 
         // All-time (not period-filtered) — service/repair/parts history is
@@ -115,7 +128,7 @@ class VehicleController extends Controller implements HasMiddleware
         $hires = Hire::query()
             ->counted()
             ->where('vehicle_id', $vehicle->id)
-            ->with(['customer', 'driver'])
+            ->with(['customer', 'driver', 'payments'])
             ->get()
             ->sortByDesc(fn (Hire $hire) => $hire->effective_month_date)
             ->values();
@@ -177,6 +190,8 @@ class VehicleController extends Controller implements HasMiddleware
             'our_hire_value_total' => round((float) $periodHires->sum('our_hire_value'), 2),
             'commission_total' => round((float) $periodHires->sum('commission'), 2),
             'credit_hire_value_total' => round((float) $periodHires->where('payment_type', 'credit')->sum('hire_full_value'), 2),
+            'credit_hire_paid_total' => round((float) $periodHires->where('payment_type', 'credit')->sum('paid_amount'), 2),
+            'credit_hire_pending_total' => round((float) $periodHires->where('payment_type', 'credit')->sum('balance_remaining'), 2),
             'maintenance_total' => $periodMaintenanceTotal,
         ];
         $periodSummary['net_revenue'] = round($periodSummary['commission_total'] - $periodMaintenanceTotal, 2);

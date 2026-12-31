@@ -48,6 +48,10 @@
                     <div>
                         <div class="text-muted small">Total Credit Hires &middot; {{ $periodLabel }}</div>
                         <div class="fs-5 fw-bold">Rs. {{ number_format($summary['credit_hire_value_total'], 2) }}</div>
+                        <div style="font-size: .68rem;">
+                            <span class="text-success">Paid: Rs. {{ number_format($summary['credit_hire_paid_total'], 2) }}</span>
+                            <span class="text-danger ms-2">Pending: Rs. {{ number_format($summary['credit_hire_pending_total'], 2) }}</span>
+                        </div>
                     </div>
                 </div>
             </div>

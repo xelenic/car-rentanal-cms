@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Hire;
+use App\Models\HirePayment;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,4 +81,18 @@ it('totals every vehicle\'s credit hires into the fleet-wide summary card', func
 
     $response->assertSee('Total Credit Hires');
     $response->assertSee('Rs. 5,500.00');
+});
+
+it('splits the fleet-wide credit hires summary card into paid vs. pending', function () {
+    vehiclesIndexAdmin();
+    $prius = vehiclesIndexVehicle('ZZZ Prius');
+    $axio = vehiclesIndexVehicle('ZZZ Axio');
+    $paidHire = vehiclesIndexHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 4000]);
+    HirePayment::create(['hire_id' => $paidHire->id, 'amount' => 4000, 'paid_at' => '2026-09-15']);
+    vehiclesIndexHire(['vehicle_id' => $axio->id, 'payment_type' => 'credit', 'hire_full_value' => 1500]);
+
+    $response = $this->get('/admin/vehicles');
+
+    $response->assertSee('Paid: Rs. 4,000.00');
+    $response->assertSee('Pending: Rs. 1,500.00');
 });

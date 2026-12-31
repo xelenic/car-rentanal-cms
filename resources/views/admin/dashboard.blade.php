@@ -448,7 +448,13 @@
                     ['label' => 'Total Hire Value', 'value' => $vc['hire_full_value_total'], 'icon' => 'cash-coin'],
                     ['label' => 'Our Hire Value', 'value' => $vc['our_hire_value_total'], 'icon' => 'cash-stack'],
                     ['label' => 'Total Commission', 'value' => $vc['commission_total'], 'icon' => 'piggy-bank'],
-                    ['label' => 'Credit Hire', 'value' => $vc['credit_hire_value_total'], 'icon' => 'credit-card'],
+                    [
+                        'label' => 'Credit Hire', 'value' => $vc['credit_hire_value_total'], 'icon' => 'credit-card',
+                        'breakdown' => [
+                            'paid' => 'Paid Rs. '.number_format($vc['credit_hire_paid_total'], 2),
+                            'pending' => 'Pending Rs. '.number_format($vc['credit_hire_pending_total'], 2),
+                        ],
+                    ],
                     ['label' => 'Expenses', 'value' => $vc['expenses_total'], 'icon' => 'receipt'],
                     ['label' => 'Leasing', 'value' => $vc['leasing_installment_total'], 'icon' => 'car-front'],
                     ['label' => 'Maintain Cost', 'value' => $vc['maintenance_cost_total'], 'icon' => 'tools'],
@@ -492,6 +498,12 @@
                                                         <div class="fw-semibold {{ $metric['value'] < 0 ? 'text-danger' : '' }}" style="font-size: .8rem;">
                                                             {{ $metric['value'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($metric['value']), 2) }}
                                                         </div>
+                                                        @isset($metric['breakdown'])
+                                                            <div style="font-size: .58rem; line-height: 1.3;">
+                                                                <span class="text-success">{{ $metric['breakdown']['paid'] }}</span>
+                                                                <span class="text-danger d-block">{{ $metric['breakdown']['pending'] }}</span>
+                                                            </div>
+                                                        @endisset
                                                     </div>
                                                 </div>
                                             </div>

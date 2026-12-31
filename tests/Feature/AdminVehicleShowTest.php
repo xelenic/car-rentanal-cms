@@ -2,6 +2,7 @@
 
 use App\Models\Driver;
 use App\Models\Hire;
+use App\Models\HirePayment;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenanceRecord;
@@ -85,6 +86,21 @@ describe('the summary cards', function () {
 
         $response->assertViewHas('periodSummary', fn (array $summary) => $summary['credit_hire_value_total'] === 4000.0);
         $response->assertSeeInOrder(['Credit Hires', 'Rs. 4,000.00']);
+    });
+
+    it('splits the Credit Hires card into paid vs. pending for this vehicle and month', function () {
+        vehicleShowAdmin();
+        $vehicle = vehicleShowVehicle();
+        $paid = vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-09-10 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        HirePayment::create(['hire_id' => $paid->id, 'amount' => 4000, 'paid_at' => '2026-09-15']);
+        vehicleShowHire(['vehicle_id' => $vehicle->id, 'start_time' => '2026-09-12 10:00:00', 'payment_type' => 'credit', 'hire_full_value' => 2000, 'our_hire_value' => 1500]);
+
+        $response = $this->get('/admin/vehicles/'.$vehicle->id.'?year=2026&month=9');
+
+        $response->assertViewHas('periodSummary', fn (array $summary) => $summary['credit_hire_paid_total'] === 4000.0
+            && $summary['credit_hire_pending_total'] === 2000.0);
+        $response->assertSee('Paid Rs. 4,000.00');
+        $response->assertSee('Pending Rs. 2,000.00');
     });
 
     it('shows the month\'s maintenance cost and the resulting net revenue', function () {

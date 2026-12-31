@@ -123,6 +123,7 @@ class DashboardController extends Controller
             $data = DriverSalaryCalculator::calculateForVehicle($vehicle, $year, $month);
             $leasingInstallmentTotal = ProfitCalculator::leasingInstallmentTotalForVehicle($vehicle, $year, $month);
             $repairCostTotal = ProfitCalculator::repairCostTotalForVehicle($vehicle, $year, $month);
+            $creditHireBreakdown = $this->creditHireBreakdownFor($year, $month, vehicleId: $vehicle->id);
 
             return [
                 'vehicle' => $vehicle,
@@ -135,6 +136,8 @@ class DashboardController extends Controller
                 'maintenance_cost_total' => $repairCostTotal,
                 'profit_total' => ProfitCalculator::profitFrom($data, $leasingInstallmentTotal, $repairCostTotal),
                 'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
+                'credit_hire_paid_total' => $creditHireBreakdown['paid'],
+                'credit_hire_pending_total' => $creditHireBreakdown['pending'],
             ];
         })->values()->all();
     }
@@ -264,16 +267,18 @@ class DashboardController extends Controller
      * This month's credit hires (payment_type "credit"), split into how much
      * has actually been settled via a HirePayment vs. how much is still
      * outstanding — see Hire::paid_amount/balance_remaining, the same figures
-     * behind the Hires page's "Claim Payment" vs. "Fully Paid" badge.
+     * behind the Hires page's "Claim Payment" vs. "Fully Paid" badge. Pass
+     * $vehicleId to scope it down to one vehicle's own card.
      *
      * @return array{paid: float, pending: float}
      */
-    private function creditHireBreakdownFor(int $year, int $month): array
+    private function creditHireBreakdownFor(int $year, int $month, ?int $vehicleId = null): array
     {
         $creditHires = Hire::query()
             ->counted()
             ->inMonth($year, $month)
             ->where('payment_type', 'credit')
+            ->when($vehicleId, fn ($query) => $query->where('vehicle_id', $vehicleId))
             ->with('payments')
             ->get(['id', 'hire_full_value']);
 

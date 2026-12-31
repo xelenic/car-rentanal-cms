@@ -192,6 +192,18 @@ describe('Vehicle Cards', function () {
         $response->assertSeeInOrder(['ZZZ Axio', 'Rs. 1,500.00']);
     });
 
+    it('splits each vehicle\'s own Credit Hire tile into paid vs. pending', function () {
+        dashboardAdmin();
+        $prius = dashboardVehicle(['model' => 'ZZZ Prius']);
+        $paid = dashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        HirePayment::create(['hire_id' => $paid->id, 'amount' => 4000, 'paid_at' => '2026-09-15']);
+        dashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 1000, 'our_hire_value' => 800]);
+
+        $response = $this->get('/admin');
+
+        $response->assertSeeInOrder(['ZZZ Prius', 'Paid Rs. 4,000.00', 'Pending Rs. 1,000.00']);
+    });
+
     it('shows each vehicle\'s own leasing installment and maintenance cost totals', function () {
         dashboardAdmin();
         $prius = dashboardVehicle(['model' => 'ZZZ Prius']);

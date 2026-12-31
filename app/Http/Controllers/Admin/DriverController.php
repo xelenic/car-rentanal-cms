@@ -141,7 +141,7 @@ class DriverController extends Controller implements HasMiddleware
             ->counted()
             ->where('driver_id', $driver->id)
             ->with([
-                'customer', 'vehicle', 'expenses', 'package',
+                'customer', 'vehicle', 'expenses', 'package', 'payments',
                 'fromLocation.location', 'toLocation.location', 'stayLocations.location',
             ])
             ->get()
@@ -238,6 +238,8 @@ class DriverController extends Controller implements HasMiddleware
             'deposit_transferred_total' => $transferredTotal,
             'to_be_deposited' => max(round($periodSalary['deposit_amount'] - $transferredTotal, 2), 0.0),
             'credit_hire_value_total' => $periodSalary['hire_full_value_by_payment_type']['credit'] ?? 0.0,
+            'credit_hire_paid_total' => round((float) $periodHires->where('payment_type', 'credit')->sum('paid_amount'), 2),
+            'credit_hire_pending_total' => round((float) $periodHires->where('payment_type', 'credit')->sum('balance_remaining'), 2),
         ];
 
         $arrearsLoans = DriverArrearsLoan::query()

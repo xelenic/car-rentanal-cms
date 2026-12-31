@@ -52,6 +52,10 @@
                 'label' => 'Credit Hires', 'value' => $periodSummary['credit_hire_value_total'],
                 'icon' => 'credit-card', 'bg' => '#eef2ff', 'fg' => '#4f46e5',
                 'caption' => null,
+                'breakdown' => [
+                    'paid' => 'Paid Rs. '.number_format($periodSummary['credit_hire_paid_total'], 2),
+                    'pending' => 'Pending Rs. '.number_format($periodSummary['credit_hire_pending_total'], 2),
+                ],
             ],
             [
                 'label' => 'Total Expenses', 'value' => $periodSummary['expenses_total'],
@@ -98,7 +102,14 @@
                         <div class="driver-stat-value fw-bold {{ $card['value'] < 0 ? 'text-danger' : '' }}">
                             {{ $card['value'] < 0 ? '-' : '' }}Rs. {{ number_format(abs($card['value']), 2) }}
                         </div>
-                        <div class="text-muted driver-stat-caption text-truncate">{{ $card['caption'] }}</div>
+                        @isset($card['breakdown'])
+                            <div class="driver-stat-caption">
+                                <div class="text-success text-truncate">{{ $card['breakdown']['paid'] }}</div>
+                                <div class="text-danger text-truncate">{{ $card['breakdown']['pending'] }}</div>
+                            </div>
+                        @else
+                            <div class="text-muted driver-stat-caption text-truncate">{{ $card['caption'] }}</div>
+                        @endisset
                     </div>
                 </div>
             </div>
@@ -473,6 +484,10 @@
                         <div class="text-muted" style="font-size: .7rem;">Credit Hires</div>
                         <div class="fw-semibold" style="color: #4f46e5; font-size: .85rem;">Rs. {{ number_format($periodSalary['hire_full_value_by_payment_type']['credit'] ?? 0, 2) }}</div>
                         <div class="text-muted" style="font-size: .7rem;">{{ $creditHireCount }} {{ \Illuminate\Support\Str::plural('hire', $creditHireCount) }}</div>
+                        <div style="font-size: .68rem;">
+                            <span class="text-success">Paid Rs. {{ number_format($periodSummary['credit_hire_paid_total'], 2) }}</span>
+                            <span class="text-danger d-block">Pending Rs. {{ number_format($periodSummary['credit_hire_pending_total'], 2) }}</span>
+                        </div>
                     </div>
                 </div>
 
