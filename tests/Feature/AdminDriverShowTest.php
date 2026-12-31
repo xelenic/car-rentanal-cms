@@ -343,6 +343,25 @@ describe('the summary cards\' full-calculation modals', function () {
         ]);
     });
 
+    it('deducts "Repair" and "Emergency" expenses from the Driver Deposit Amount modal\'s "Other logged expenses" line, but not from salary', function () {
+        driverShowAdmin();
+        $driver = driverShowDriver();
+        $hire = driverShowHire(['driver_id' => $driver->id, 'start_time' => '2026-09-10 10:00:00', 'hire_full_value' => 5000, 'our_hire_value' => 3500]);
+        HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'repair', 'amount' => 600]);
+        HireExpense::create(['driver_id' => $driver->id, 'hire_id' => $hire->id, 'category' => 'emergency', 'amount' => 400]);
+
+        $response = $this->get('/admin/drivers/'.$driver->id.'?year=2026&month=9');
+
+        $response->assertSeeInOrder([
+            'Driver Deposit Amount — Full Calculation',
+            'Other logged expenses', '-Rs. 1,000.00',
+            'Driver Deposit Amount', 'Rs. 4,000.00',
+        ]);
+        // Neither category is salary-deductible — the driver keeps 20% of
+        // the full, un-deducted our_hire_value_total (3,500 × 20% = 700).
+        $response->assertViewHas('periodSummary', fn ($summary) => $summary['salary_payable'] === 700.0);
+    });
+
     it('shows the To Be Deposited modal\'s deposit-minus-transferred chain', function () {
         driverShowAdmin();
         $driver = driverShowDriver();

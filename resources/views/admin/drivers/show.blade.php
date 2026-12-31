@@ -269,8 +269,8 @@
                 Every expense this driver logged this month ({{ $periodSummary['expense_count'] }}
                 {{ \Illuminate\Support\Str::plural('expense', $periodSummary['expense_count']) }}), across every category, whether tied to a hire
                 or logged on its own. Not every category shown here reduces the same thing: some count against the
-                driver's salary below (see the Driver Salary card), one counts against the deposit instead, and the
-                rest are logged here but don't currently reduce either.
+                driver's salary below (see the Driver Salary card), and the rest don't touch salary but still count
+                against the Driver Deposit Amount instead, the same as vehicle maintenance costs do.
             </div>
         </div>
         <x-slot:footer>

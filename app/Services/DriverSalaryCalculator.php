@@ -27,11 +27,10 @@ class DriverSalaryCalculator
     public const DEDUCTIBLE_CATEGORIES = ['fuel', 'highway', 'food', 'room', 'parking'];
 
     /**
-     * Besides DEDUCTIBLE_CATEGORIES above, this one extra HireExpense
-     * category also comes off the deposit — see the deposit_amount comment
-     * below for why it's deposit-only, never salary.
+     * Every other HireExpense category also comes off the deposit, just
+     * never off salary — see the deposit_amount comment below for why.
      */
-    private const DEPOSIT_ONLY_EXPENSE_CATEGORIES = ['others'];
+    private const DEPOSIT_ONLY_EXPENSE_CATEGORIES = ['repair', 'emergency', 'others'];
 
     public const SALARY_PERCENTAGE = 20;
 
@@ -116,13 +115,14 @@ class DriverSalaryCalculator
             2
         );
 
-        // "Others" hire expenses and vehicle-level costs (service, repair,
-        // parts, revenue license — logged from the driver app's Vehicle
-        // Repair / Revenue License options, never tied to a specific hire)
-        // come off the deposit the same way fuel etc. above do: cash the
-        // driver already laid out of their own pocket. Deliberately kept
-        // out of $expensesTotal above, though — they must never shrink
-        // net_before_salary/salary, only how much deposit is still owed.
+        // "Repair", "Emergency", and "Others" hire expenses, plus
+        // vehicle-level costs (service, repair, parts, revenue license —
+        // logged from the driver app's Vehicle Repair / Revenue License
+        // options, never tied to a specific hire) come off the deposit the
+        // same way fuel etc. above do: cash the driver already laid out of
+        // their own pocket. Deliberately kept out of $expensesTotal above,
+        // though — they must never shrink net_before_salary/salary, only how
+        // much deposit is still owed.
         $depositOnlyExpenseTotal = round(
             collect(self::DEPOSIT_ONLY_EXPENSE_CATEGORIES)->sum(fn ($category) => $expensesByCategory->get($category, 0.0)),
             2

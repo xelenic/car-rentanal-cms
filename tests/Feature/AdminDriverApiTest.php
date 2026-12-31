@@ -539,6 +539,28 @@ describe('the deposit (Deposit tab)', function () {
         $salary->assertJsonPath('summary.salary_payable', 20);
     });
 
+    it('deducts "Repair" and "Emergency" hire expenses from the deposit too, but never from salary', function () {
+        signedInForDrivers();
+        $driver = testDriver();
+        Hire::create([
+            'tour_type' => 'drop_pickup', 'hire_full_value' => 1000, 'our_hire_value' => 100,
+            'payment_type' => 'cash', 'start_time' => '2026-09-10 10:00:00', 'driver_id' => $driver->id,
+        ]);
+        $this->travelTo(Carbon::parse('2026-09-16 12:00:00'));
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'repair', 'amount' => 120]);
+        HireExpense::create(['driver_id' => $driver->id, 'category' => 'emergency', 'amount' => 80]);
+
+        $response = $this->getJson("/api/admin/drivers/{$driver->id}/deposit?year=2026&month=9")->assertOk();
+
+        // 1,000 hire value − 200 (120 repair + 80 emergency).
+        $response->assertJsonPath('deposit.deposit_amount', 800)
+            ->assertJsonPath('deposit.balance', 800);
+
+        $salary = $this->getJson("/api/admin/drivers/{$driver->id}/summary?year=2026&month=9")->assertOk();
+        // Salary stays on the un-deducted 100 our-hire-value — 20% of it, Rs. 20.
+        $salary->assertJsonPath('summary.salary_payable', 20);
+    });
+
     it('leaves another driver\'s or another month\'s maintenance costs out of this deposit', function () {
         signedInForDrivers();
         $driver = testDriver('ZZZ Nimal');
