@@ -207,8 +207,9 @@ class _SummaryGrid extends StatelessWidget {
         icon: Icons.credit_card_outlined,
         label: 'Credit Hires',
         value: summary.creditHireValueTotal,
-        delta: summary.deltas['credit_hire_value_total'],
+        delta: null,
         color: const Color(0xFF6E5ADB),
+        breakdown: (paid: summary.creditHirePaidTotal, pending: summary.creditHirePendingTotal),
       ),
     ];
 
@@ -234,12 +235,18 @@ class _StatCardData {
   final double? delta;
   final Color color;
 
+  /// Only set for the "Credit Hires" card: that same value split by whether
+  /// it's since been settled via a HirePayment — paid + pending always sums
+  /// back to [value]. Shown instead of a delta row when present.
+  final ({double? paid, double? pending})? breakdown;
+
   const _StatCardData({
     required this.icon,
     required this.label,
     required this.value,
     required this.delta,
     required this.color,
+    this.breakdown,
   });
 }
 
@@ -287,6 +294,10 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 4),
             _DeltaLabel(delta: data.delta!),
           ],
+          if (data.breakdown != null) ...[
+            const SizedBox(height: 3),
+            _CreditBreakdownLabel(paid: data.breakdown!.paid, pending: data.breakdown!.pending),
+          ],
         ],
       ),
     );
@@ -312,6 +323,43 @@ class _DeltaLabel extends StatelessWidget {
         Icon(icon, size: 11, color: color),
         const SizedBox(width: 2),
         Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
+      ],
+    );
+  }
+}
+
+/// A "Credit Hires" card's value split by whether it's since been settled
+/// via a HirePayment — paid in green, pending in red, one line each.
+class _CreditBreakdownLabel extends StatelessWidget {
+  final double? paid;
+  final double? pending;
+
+  const _CreditBreakdownLabel({required this.paid, required this.pending});
+
+  @override
+  Widget build(BuildContext context) {
+    if (paid == null || pending == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Paid Rs. ${paid!.toStringAsFixed(2)}',
+            style: TextStyle(color: AppColors.success, fontSize: 9, fontWeight: FontWeight.w700),
+          ),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Pending Rs. ${pending!.toStringAsFixed(2)}',
+            style: TextStyle(color: AppColors.danger, fontSize: 9, fontWeight: FontWeight.w700),
+          ),
+        ),
       ],
     );
   }
@@ -354,6 +402,7 @@ class _VehicleCardTile extends StatelessWidget {
         value: card.creditHireValueTotal,
         delta: null,
         color: const Color(0xFF6E5ADB),
+        breakdown: (paid: card.creditHirePaidTotal, pending: card.creditHirePendingTotal),
       ),
       _StatCardData(
         icon: Icons.account_balance_wallet_outlined,

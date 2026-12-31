@@ -1316,6 +1316,8 @@ Map<String, dynamic> vehicleStatsJson({
   int cancelled = 0,
   int running = 0,
   num credit = 0,
+  num? creditPaid,
+  num? creditPending,
 }) =>
     {
       'hire_count': hireCount,
@@ -1323,6 +1325,8 @@ Map<String, dynamic> vehicleStatsJson({
       'our_hire_value_total': our,
       'commission_total': full - our,
       'credit_hire_value_total': credit,
+      if (creditPaid != null) 'credit_hire_paid_total': creditPaid,
+      if (creditPending != null) 'credit_hire_pending_total': creditPending,
       'month': {'hire_count': monthCount, 'hire_full_value_total': monthFull, 'commission_total': 0},
       'counts': {
         'all': all,
@@ -1530,6 +1534,8 @@ Map<String, dynamic> defaultDashboardJson({
   int year = 2026,
   int month = 9,
   num creditHireValueTotal = 0,
+  num creditHirePaidTotal = 0,
+  num creditHirePendingTotal = 0,
   List<Map<String, dynamic>>? vehicleCards,
 }) {
   const monthNames = [
@@ -1549,6 +1555,8 @@ Map<String, dynamic> defaultDashboardJson({
       'salary_total': 0,
       'profit_total': 0,
       'credit_hire_value_total': creditHireValueTotal,
+      'credit_hire_paid_total': creditHirePaidTotal,
+      'credit_hire_pending_total': creditHirePendingTotal,
     },
     'deltas': {
       'hire_full_value_total': null,
@@ -1577,6 +1585,8 @@ Map<String, dynamic> defaultDriverSummaryJson({
   num expensesTotal = 0,
   num salaryPayable = 0,
   num creditHireValueTotal = 0,
+  num creditHirePaidTotal = 0,
+  num creditHirePendingTotal = 0,
   String? payrollStatus,
 }) {
   const monthNames = [
@@ -1596,6 +1606,8 @@ Map<String, dynamic> defaultDriverSummaryJson({
       'expenses_total': expensesTotal,
       'salary_payable': salaryPayable,
       'credit_hire_value_total': creditHireValueTotal,
+      'credit_hire_paid_total': creditHirePaidTotal,
+      'credit_hire_pending_total': creditHirePendingTotal,
     },
     'payroll_status': payrollStatus,
   };
@@ -1688,6 +1700,8 @@ Map<String, dynamic> dashboardVehicleCardJson({
   num maintenanceCostTotal = 0,
   num? profit,
   num creditHireValueTotal = 0,
+  num creditHirePaidTotal = 0,
+  num creditHirePendingTotal = 0,
 }) =>
     {
       'id': id,
@@ -1702,6 +1716,8 @@ Map<String, dynamic> dashboardVehicleCardJson({
       'maintenance_cost_total': maintenanceCostTotal,
       'profit_total': profit ?? (our - expenses - salary - leasingInstallmentTotal - maintenanceCostTotal),
       'credit_hire_value_total': creditHireValueTotal,
+      'credit_hire_paid_total': creditHirePaidTotal,
+      'credit_hire_pending_total': creditHirePendingTotal,
     };
 
 /// An expense in the API's shape.

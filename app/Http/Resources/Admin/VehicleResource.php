@@ -42,6 +42,17 @@ class VehicleResource extends JsonResource
             // Full value of this vehicle's hires paid on credit — cash still
             // owed to the company, not yet collected.
             'credit_hire_value_total' => round((float) $this->credit_value_total, 2),
+            // That same credit-hire value split by whether it's since been
+            // settled via a HirePayment — only present when the controller
+            // computed it (currently just VehicleController::show()).
+            'credit_hire_paid_total' => $this->when(
+                isset($this->credit_paid_total),
+                fn () => round((float) $this->credit_paid_total, 2),
+            ),
+            'credit_hire_pending_total' => $this->when(
+                isset($this->credit_pending_total),
+                fn () => round((float) $this->credit_pending_total, 2),
+            ),
             'month' => [
                 'hire_count' => (int) $this->month_count,
                 'hire_full_value_total' => round($monthFull, 2),

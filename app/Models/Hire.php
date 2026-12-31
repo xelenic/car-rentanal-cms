@@ -469,4 +469,33 @@ class Hire extends Model
 
         return $this->balance_remaining <= 0 ? 'paid' : 'partial';
     }
+
+    /**
+     * A month's credit hires (payment_type "credit"), split into how much
+     * has actually been settled via a HirePayment vs. how much is still
+     * outstanding — see getPaidAmountAttribute()/getBalanceRemainingAttribute(),
+     * the same figures behind the Hires page's "Claim Payment" vs. "Fully
+     * Paid" badge. Shared by the web dashboard/vehicle/driver pages and the
+     * admin mobile app's equivalent endpoints, so the two can never drift.
+     * Pass $vehicleId/$driverId to scope it down to one vehicle's or one
+     * driver's own card.
+     *
+     * @return array{paid: float, pending: float}
+     */
+    public static function creditBreakdownFor(int $year, int $month, ?int $vehicleId = null, ?int $driverId = null): array
+    {
+        $creditHires = self::query()
+            ->counted()
+            ->inMonth($year, $month)
+            ->where('payment_type', 'credit')
+            ->when($vehicleId, fn ($query) => $query->where('vehicle_id', $vehicleId))
+            ->when($driverId, fn ($query) => $query->where('driver_id', $driverId))
+            ->with('payments')
+            ->get(['id', 'hire_full_value']);
+
+        return [
+            'paid' => round((float) $creditHires->sum('paid_amount'), 2),
+            'pending' => round((float) $creditHires->sum('balance_remaining'), 2),
+        ];
+    }
 }

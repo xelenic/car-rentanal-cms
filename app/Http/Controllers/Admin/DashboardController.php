@@ -123,7 +123,7 @@ class DashboardController extends Controller
             $data = DriverSalaryCalculator::calculateForVehicle($vehicle, $year, $month);
             $leasingInstallmentTotal = ProfitCalculator::leasingInstallmentTotalForVehicle($vehicle, $year, $month);
             $repairCostTotal = ProfitCalculator::repairCostTotalForVehicle($vehicle, $year, $month);
-            $creditHireBreakdown = $this->creditHireBreakdownFor($year, $month, vehicleId: $vehicle->id);
+            $creditHireBreakdown = Hire::creditBreakdownFor($year, $month, vehicleId: $vehicle->id);
 
             return [
                 'vehicle' => $vehicle,
@@ -244,7 +244,7 @@ class DashboardController extends Controller
         $month = (int) $date->format('n');
 
         $data = DriverSalaryCalculator::calculateForAllDrivers($year, $month);
-        $creditHireBreakdown = $this->creditHireBreakdownFor($year, $month);
+        $creditHireBreakdown = Hire::creditBreakdownFor($year, $month);
 
         return [
             'our_hire_value_total' => $data['our_hire_value_total'],
@@ -260,31 +260,6 @@ class DashboardController extends Controller
             'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
             'credit_hire_paid_total' => $creditHireBreakdown['paid'],
             'credit_hire_pending_total' => $creditHireBreakdown['pending'],
-        ];
-    }
-
-    /**
-     * This month's credit hires (payment_type "credit"), split into how much
-     * has actually been settled via a HirePayment vs. how much is still
-     * outstanding — see Hire::paid_amount/balance_remaining, the same figures
-     * behind the Hires page's "Claim Payment" vs. "Fully Paid" badge. Pass
-     * $vehicleId to scope it down to one vehicle's own card.
-     *
-     * @return array{paid: float, pending: float}
-     */
-    private function creditHireBreakdownFor(int $year, int $month, ?int $vehicleId = null): array
-    {
-        $creditHires = Hire::query()
-            ->counted()
-            ->inMonth($year, $month)
-            ->where('payment_type', 'credit')
-            ->when($vehicleId, fn ($query) => $query->where('vehicle_id', $vehicleId))
-            ->with('payments')
-            ->get(['id', 'hire_full_value']);
-
-        return [
-            'paid' => round((float) $creditHires->sum('paid_amount'), 2),
-            'pending' => round((float) $creditHires->sum('balance_remaining'), 2),
         ];
     }
 

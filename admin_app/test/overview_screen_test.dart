@@ -55,6 +55,16 @@ void main() {
     expect(firstRequest.url.queryParameters['month'], '${now.month}');
   });
 
+  testWidgets('splits the Credit Hires card into paid vs. pending', (tester) async {
+    final server = FakeServer(
+      dashboard: defaultDashboardJson(creditHireValueTotal: 4000, creditHirePaidTotal: 2500, creditHirePendingTotal: 1500),
+    );
+    await _show(tester, server);
+
+    expect(find.text('Paid Rs. 2500.00'), findsOneWidget);
+    expect(find.text('Pending Rs. 1500.00'), findsOneWidget);
+  });
+
   testWidgets('switching the month reloads the dashboard for that period', (tester) async {
     final server = FakeServer(dashboard: defaultDashboardJson());
     await _show(tester, server);
@@ -92,6 +102,26 @@ void main() {
     await _show(tester, server);
 
     expect(find.text('Rs. 4000.00'), findsOneWidget);
+  });
+
+  testWidgets('splits each vehicle card\'s own credit hire total into paid vs. pending', (tester) async {
+    final server = FakeServer(
+      dashboard: defaultDashboardJson(vehicleCards: [
+        dashboardVehicleCardJson(
+          id: 1,
+          model: 'ZZZ Prius',
+          full: 10000,
+          our: 7000,
+          creditHireValueTotal: 4000,
+          creditHirePaidTotal: 2500,
+          creditHirePendingTotal: 1500,
+        ),
+      ]),
+    );
+    await _show(tester, server);
+
+    expect(find.text('Paid Rs. 2500.00'), findsOneWidget);
+    expect(find.text('Pending Rs. 1500.00'), findsOneWidget);
   });
 
   testWidgets('shows each vehicle card\'s own leasing and maintenance cost totals', (tester) async {

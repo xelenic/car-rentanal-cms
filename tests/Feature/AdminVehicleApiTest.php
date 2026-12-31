@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use App\Models\Hire;
+use App\Models\HirePayment;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -682,6 +683,21 @@ describe('the period filter on one vehicle', function () {
             ->and($september['hire_full_value_total'])->toEqual(1500)
             ->and($september['counts']['all'])->toBe(2)
             ->and($allTime['counts']['all'])->toBe(5);
+    });
+
+    it('splits this vehicle\'s credit hire total into paid vs. pending, for the viewed period only', function () {
+        signedInAdmin();
+        $vehicle = fleetVehicle();
+
+        $paid = vehicleHire($vehicle, ['hire_full_value' => 3000, 'our_hire_value' => 2000, 'payment_type' => 'credit', 'start_time' => '2026-09-10 09:00:00']);
+        HirePayment::create(['hire_id' => $paid->id, 'amount' => 3000, 'paid_at' => '2026-09-16']);
+        vehicleHire($vehicle, ['hire_full_value' => 1000, 'our_hire_value' => 800, 'payment_type' => 'credit', 'start_time' => '2026-09-12 09:00:00']);
+        vehicleHire($vehicle, ['hire_full_value' => 5000, 'our_hire_value' => 4000, 'payment_type' => 'credit', 'start_time' => '2026-08-10 09:00:00']);
+
+        $september = $this->getJson("/api/admin/vehicles/{$vehicle->id}?year=2026&month=9")->assertOk()->json('data.stats');
+
+        expect($september['credit_hire_paid_total'])->toEqual(3000)
+            ->and($september['credit_hire_pending_total'])->toEqual(1000);
     });
 
     it('leaves the "this month" figures relative to now', function () {

@@ -404,7 +404,14 @@ class _VehicleHeader extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: _stat('Credit hires', formatRsShort(stats.creditHireValueTotal))),
+                Expanded(
+                  child: _stat(
+                    'Credit hires',
+                    formatRsShort(stats.creditHireValueTotal),
+                    paid: stats.creditHirePaidTotal,
+                    pending: stats.creditHirePendingTotal,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 const Expanded(child: SizedBox()),
               ],
@@ -423,8 +430,11 @@ class _VehicleHeader extends StatelessWidget {
   }
 
   /// Plain label + value — two to a row gives each one enough room for a
-  /// full "Rs. 358,000" without the value having to shrink to fit.
-  Widget _stat(String label, String value) {
+  /// full "Rs. 358,000" without the value having to shrink to fit. [paid]
+  /// and [pending] (only given for "Credit hires") add two small lines
+  /// below splitting that value by whether it's since been settled via a
+  /// HirePayment — paid + pending always sums back to [value].
+  Widget _stat(String label, String value, {double? paid, double? pending}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -436,6 +446,25 @@ class _VehicleHeader extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
         ),
+        if (paid != null && pending != null) ...[
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Paid ${formatRsShort(paid)}',
+              style: TextStyle(fontSize: 10, color: AppColors.success, fontWeight: FontWeight.w700),
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Pending ${formatRsShort(pending)}',
+              style: TextStyle(fontSize: 10, color: AppColors.danger, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ],
     );
   }

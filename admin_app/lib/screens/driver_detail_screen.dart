@@ -416,6 +416,8 @@ class _DriverOverviewTabState extends State<_DriverOverviewTab> with AutomaticKe
                 value: formatRsShort(summary.creditHireValueTotal),
                 icon: Icons.credit_card_outlined,
                 color: const Color(0xFF6E5ADB),
+                paid: summary.creditHirePaidTotal,
+                pending: summary.creditHirePendingTotal,
               ),
             ],
           ),
@@ -445,12 +447,24 @@ class _PayrollStatusPill extends StatelessWidget {
 }
 
 class _DriverStatTile extends StatelessWidget {
-  const _DriverStatTile({required this.label, required this.value, required this.icon, required this.color});
+  const _DriverStatTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    this.paid,
+    this.pending,
+  });
 
   final String label;
   final String value;
   final IconData icon;
   final Color color;
+
+  /// That same value split by whether it's since been settled via a
+  /// HirePayment — only set for the Credit Hires tile.
+  final double? paid;
+  final double? pending;
 
   @override
   Widget build(BuildContext context) {
@@ -484,6 +498,25 @@ class _DriverStatTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
+          if (paid != null && pending != null) ...[
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Paid ${formatRsShort(paid!)}',
+                style: TextStyle(fontSize: 9.5, color: AppColors.success, fontWeight: FontWeight.w700),
+              ),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Pending ${formatRsShort(pending!)}',
+                style: TextStyle(fontSize: 9.5, color: AppColors.danger, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ],
       ),
     );

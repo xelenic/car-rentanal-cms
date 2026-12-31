@@ -20,6 +20,8 @@ class DashboardVehicleCard {
     required this.maintenanceCostTotal,
     required this.profitTotal,
     required this.creditHireValueTotal,
+    required this.creditHirePaidTotal,
+    required this.creditHirePendingTotal,
   });
 
   final int id;
@@ -46,6 +48,12 @@ class DashboardVehicleCard {
   /// the company, not yet collected.
   final double creditHireValueTotal;
 
+  /// That same credit-hire value split by whether it's since been settled
+  /// via a HirePayment — paid + pending always sums back to
+  /// [creditHireValueTotal].
+  final double creditHirePaidTotal;
+  final double creditHirePendingTotal;
+
   factory DashboardVehicleCard.fromJson(Map<String, dynamic> json) {
     return DashboardVehicleCard(
       id: json['id'] as int,
@@ -60,6 +68,8 @@ class DashboardVehicleCard {
       maintenanceCostTotal: _number(json['maintenance_cost_total']),
       profitTotal: _number(json['profit_total']),
       creditHireValueTotal: _number(json['credit_hire_value_total']),
+      creditHirePaidTotal: _number(json['credit_hire_paid_total']),
+      creditHirePendingTotal: _number(json['credit_hire_pending_total']),
     );
   }
 }
@@ -79,6 +89,8 @@ class DashboardSummary {
     required this.salaryTotal,
     required this.profitTotal,
     required this.creditHireValueTotal,
+    required this.creditHirePaidTotal,
+    required this.creditHirePendingTotal,
     required this.deltas,
     required this.vehicleCards,
   });
@@ -97,6 +109,12 @@ class DashboardSummary {
   /// Full value of this month's hires paid on credit — cash still owed to
   /// the company, not yet collected.
   final double creditHireValueTotal;
+
+  /// That same credit-hire value split by whether it's since been settled
+  /// via a HirePayment — paid + pending always sums back to
+  /// [creditHireValueTotal].
+  final double creditHirePaidTotal;
+  final double creditHirePendingTotal;
 
   /// Percent change vs. the previous month, keyed the same as the summary
   /// fields above (e.g. 'hire_full_value_total') — null means "not
@@ -120,6 +138,8 @@ class DashboardSummary {
       salaryTotal: _number(summary['salary_total']),
       profitTotal: _number(summary['profit_total']),
       creditHireValueTotal: _number(summary['credit_hire_value_total']),
+      creditHirePaidTotal: _number(summary['credit_hire_paid_total']),
+      creditHirePendingTotal: _number(summary['credit_hire_pending_total']),
       deltas: rawDeltas.map((key, value) => MapEntry(key, value == null ? null : _number(value))),
       vehicleCards: (json['vehicle_cards'] as List<dynamic>? ?? [])
           .map((e) => DashboardVehicleCard.fromJson(e as Map<String, dynamic>))

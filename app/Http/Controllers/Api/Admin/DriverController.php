@@ -10,6 +10,7 @@ use App\Models\Driver;
 use App\Models\DriverArrearsLoan;
 use App\Models\DriverDepositTransfer;
 use App\Models\DriverPayroll;
+use App\Models\Hire;
 use App\Models\HireExpense;
 use App\Models\User;
 use App\Services\DriverSalaryCalculator;
@@ -115,6 +116,8 @@ class DriverController extends Controller
             ->whereMonth('created_at', $month)
             ->sum('amount');
 
+        $creditHireBreakdown = Hire::creditBreakdownFor($year, $month, driverId: $driver->id);
+
         return response()->json([
             'year' => $year,
             'month' => $month,
@@ -127,6 +130,8 @@ class DriverController extends Controller
                 'expenses_total' => round($expensesTotal, 2),
                 'salary_payable' => round((float) ($payroll->final_amount ?? $salary['net_salary_payable']), 2),
                 'credit_hire_value_total' => round((float) ($salary['hire_full_value_by_payment_type']['credit'] ?? 0), 2),
+                'credit_hire_paid_total' => $creditHireBreakdown['paid'],
+                'credit_hire_pending_total' => $creditHireBreakdown['pending'],
             ],
             'payroll_status' => $payroll?->status,
         ]);

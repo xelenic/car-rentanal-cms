@@ -7,9 +7,13 @@ use App\Models\DriverDepositTransfer;
 use App\Models\DriverPayroll;
 use App\Models\Hire;
 use App\Models\HireExpense;
+use App\Models\HirePayment;
 use App\Models\User;
-use Illuminate\Support\Carbon;
+use App\Models\Vehicle;
+use App\Models\VehicleMaintenanceRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -154,7 +158,7 @@ describe('adding a driver', function () {
         expect($driver)->not->toBeNull()
             ->and($driver->user)->not->toBeNull()
             ->and($driver->user->hasRole('Driver'))->toBeTrue()
-            ->and(\Illuminate\Support\Facades\Hash::check('password123', $driver->user->password))->toBeTrue();
+            ->and(Hash::check('password123', $driver->user->password))->toBeTrue();
     });
 
     it('rejects a duplicate email', function () {
@@ -210,7 +214,7 @@ describe('editing a driver', function () {
             'email' => $driver->email, 'password' => 'newpassword123',
         ])->assertOk();
 
-        expect(\Illuminate\Support\Facades\Hash::check('newpassword123', $driver->fresh()->user->password))->toBeTrue();
+        expect(Hash::check('newpassword123', $driver->fresh()->user->password))->toBeTrue();
     });
 
     it('is 404 for a driver that does not exist', function () {
@@ -288,6 +292,26 @@ describe('the summary (Overview tab)', function () {
         $response = $this->getJson("/api/admin/drivers/{$driver->id}/summary?year=2026&month=9")->assertOk();
 
         $response->assertJsonPath('summary.credit_hire_value_total', 4000);
+    });
+
+    it('splits this driver\'s credit hire total into paid vs. pending for the given month', function () {
+        signedInForDrivers();
+        $driver = testDriver('ZZZ Nimal');
+
+        $paid = Hire::create([
+            'tour_type' => 'drop_pickup', 'hire_full_value' => 3000, 'our_hire_value' => 2000,
+            'payment_type' => 'credit', 'start_time' => '2026-09-10 10:00:00', 'driver_id' => $driver->id,
+        ]);
+        HirePayment::create(['hire_id' => $paid->id, 'amount' => 3000, 'paid_at' => '2026-09-16']);
+        Hire::create([
+            'tour_type' => 'drop_pickup', 'hire_full_value' => 1000, 'our_hire_value' => 800,
+            'payment_type' => 'credit', 'start_time' => '2026-09-12 10:00:00', 'driver_id' => $driver->id,
+        ]);
+
+        $response = $this->getJson("/api/admin/drivers/{$driver->id}/summary?year=2026&month=9")->assertOk();
+
+        $response->assertJsonPath('summary.credit_hire_paid_total', 3000);
+        $response->assertJsonPath('summary.credit_hire_pending_total', 1000);
     });
 
     it('defaults to the current month when none is given', function () {
@@ -488,18 +512,18 @@ describe('the deposit (Deposit tab)', function () {
     it('deducts "Others" hire expenses and vehicle maintenance costs from the deposit, but never from salary', function () {
         signedInForDrivers();
         $driver = testDriver();
-        $vehicle = \App\Models\Vehicle::create(['model' => 'ZZZ Van', 'condition' => 'Good', 'seats' => 4, 'pax' => 4]);
+        $vehicle = Vehicle::create(['model' => 'ZZZ Van', 'condition' => 'Good', 'seats' => 4, 'pax' => 4]);
         Hire::create([
             'tour_type' => 'drop_pickup', 'hire_full_value' => 1000, 'our_hire_value' => 100,
             'payment_type' => 'cash', 'start_time' => '2026-09-10 10:00:00', 'driver_id' => $driver->id,
         ]);
         $this->travelTo(Carbon::parse('2026-09-16 12:00:00'));
         HireExpense::create(['driver_id' => $driver->id, 'category' => 'others', 'amount' => 150]);
-        \App\Models\VehicleMaintenanceRecord::create([
+        VehicleMaintenanceRecord::create([
             'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 300,
             'recorded_at' => now()->toDateString(), 'bill_path' => 'zzz-1.jpg',
         ]);
-        \App\Models\VehicleMaintenanceRecord::create([
+        VehicleMaintenanceRecord::create([
             'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'revenue_license', 'cost' => 50,
             'recorded_at' => now()->toDateString(), 'bill_path' => 'zzz-2.jpg',
         ]);
@@ -519,19 +543,19 @@ describe('the deposit (Deposit tab)', function () {
         signedInForDrivers();
         $driver = testDriver('ZZZ Nimal');
         $someoneElse = testDriver('ZZZ Kamal', ['email' => 'zzz.kamal@example.test']);
-        $vehicle = \App\Models\Vehicle::create(['model' => 'ZZZ Van', 'condition' => 'Good', 'seats' => 4, 'pax' => 4]);
+        $vehicle = Vehicle::create(['model' => 'ZZZ Van', 'condition' => 'Good', 'seats' => 4, 'pax' => 4]);
         Hire::create([
             'tour_type' => 'drop_pickup', 'hire_full_value' => 1000, 'our_hire_value' => 100,
             'payment_type' => 'cash', 'start_time' => '2026-09-10 10:00:00', 'driver_id' => $driver->id,
         ]);
 
         $this->travelTo(Carbon::parse('2026-09-16 12:00:00'));
-        \App\Models\VehicleMaintenanceRecord::create([
+        VehicleMaintenanceRecord::create([
             'vehicle_id' => $vehicle->id, 'driver_id' => $someoneElse->id, 'type' => 'repair', 'cost' => 999,
             'recorded_at' => '2026-09-16', 'bill_path' => 'zzz-3.jpg',
         ]);
         $this->travelTo(Carbon::parse('2026-08-16 12:00:00'));
-        \App\Models\VehicleMaintenanceRecord::create([
+        VehicleMaintenanceRecord::create([
             'vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'type' => 'repair', 'cost' => 999,
             'recorded_at' => '2026-08-16', 'bill_path' => 'zzz-4.jpg',
         ]);

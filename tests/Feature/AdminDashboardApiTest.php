@@ -1,9 +1,12 @@
 <?php
 
+use App\Models\Driver;
 use App\Models\Hire;
 use App\Models\HireExpense;
+use App\Models\HirePayment;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleLeasing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
@@ -82,6 +85,22 @@ it('includes the credit hire total, for hires paid on credit this month', functi
     $response->assertJson(['summary' => ['credit_hire_value_total' => 10000]]);
 });
 
+it('splits the credit hire total into how much has been paid vs. is still pending', function () {
+    apiDashboardAdmin();
+    $paid = apiDashboardHire(['payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+    HirePayment::create(['hire_id' => $paid->id, 'amount' => 4000, 'paid_at' => '2026-09-16']);
+    apiDashboardHire(['payment_type' => 'credit', 'hire_full_value' => 1000, 'our_hire_value' => 800]);
+
+    $response = $this->getJson('/api/admin/dashboard');
+
+    $response->assertOk();
+    $response->assertJson(['summary' => [
+        'credit_hire_value_total' => 5000,
+        'credit_hire_paid_total' => 4000,
+        'credit_hire_pending_total' => 1000,
+    ]]);
+});
+
 it('accepts an explicit year and month', function () {
     apiDashboardAdmin();
     apiDashboardHire(['hire_full_value' => 20000, 'our_hire_value' => 15000, 'start_time' => '2026-07-10 09:00:00']);
@@ -144,16 +163,30 @@ it('includes each vehicle card\'s own credit hire total', function () {
     expect($card['credit_hire_value_total'])->toEqual(10000);
 });
 
+it('splits each vehicle card\'s own credit hire total into paid vs. pending', function () {
+    apiDashboardAdmin();
+    $prius = apiDashboardVehicle(['model' => 'ZZZ Prius']);
+    $paid = apiDashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+    HirePayment::create(['hire_id' => $paid->id, 'amount' => 4000, 'paid_at' => '2026-09-16']);
+    apiDashboardHire(['vehicle_id' => $prius->id, 'payment_type' => 'credit', 'hire_full_value' => 1000, 'our_hire_value' => 800]);
+
+    $response = $this->getJson('/api/admin/dashboard');
+
+    $card = collect($response->json('vehicle_cards'))->firstWhere('id', $prius->id);
+    expect($card['credit_hire_paid_total'])->toEqual(4000);
+    expect($card['credit_hire_pending_total'])->toEqual(1000);
+});
+
 it('includes each vehicle card\'s own leasing installment and maintenance cost totals', function () {
     apiDashboardAdmin();
     $prius = apiDashboardVehicle(['model' => 'ZZZ Prius']);
-    $leasing = \App\Models\VehicleLeasing::create([
+    $leasing = VehicleLeasing::create([
         'vehicle_id' => $prius->id, 'type' => 'leasing', 'company' => 'ZZZ Finance',
         'loan_amount' => 1000000, 'monthly_installment' => 15000, 'balance_remaining' => 1000000,
         'start_date' => '2026-01-01', 'status' => 'active',
     ]);
     $leasing->settlements()->create(['year' => 2026, 'month' => 9, 'amount' => 15000]);
-    $driver = \App\Models\Driver::create([
+    $driver = Driver::create([
         'name' => 'ZZZ Test Driver', 'license' => 'ZZZ-LIC-001', 'contact_number' => '0770000001',
         'email' => 'zzz.driver@example.test', 'password' => 'irrelevant-hashed-value',
     ]);

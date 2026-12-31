@@ -90,6 +90,21 @@ void main() {
     expect(find.text('Rs. 4,000'), findsOneWidget);
   });
 
+  testWidgets('the Overview page splits Credit Hires into paid vs. pending', (tester) async {
+    await _show(
+      tester,
+      FakeServer(
+        allHires: [hireJson(id: 1)],
+        dashboard: defaultDashboardJson(creditHireValueTotal: 4000, creditHirePaidTotal: 2500, creditHirePendingTotal: 1500),
+      ),
+    );
+
+    await _openTab(tester, 'overview');
+
+    expect(find.text('Paid Rs. 2,500'), findsOneWidget);
+    expect(find.text('Pending Rs. 1,500'), findsOneWidget);
+  });
+
   testWidgets('the Overview page shows a retry option when the dashboard fails to load', (tester) async {
     await _show(tester, FakeServer(allHires: [hireJson(id: 1)])..failWith = 500);
 

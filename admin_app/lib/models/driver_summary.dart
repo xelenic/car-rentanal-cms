@@ -20,6 +20,8 @@ class DriverSummary {
     required this.expensesTotal,
     required this.salaryPayable,
     required this.creditHireValueTotal,
+    required this.creditHirePaidTotal,
+    required this.creditHirePendingTotal,
     this.payrollStatus,
   });
 
@@ -38,6 +40,12 @@ class DriverSummary {
   /// the company, not yet collected.
   final double creditHireValueTotal;
 
+  /// That same credit-hire value split by whether it's since been settled
+  /// via a HirePayment — paid + pending always sums back to
+  /// [creditHireValueTotal].
+  final double creditHirePaidTotal;
+  final double creditHirePendingTotal;
+
   /// null (not yet finalized), 'finalized', or 'paid'.
   final String? payrollStatus;
 
@@ -55,6 +63,8 @@ class DriverSummary {
       expensesTotal: _number(summary['expenses_total']),
       salaryPayable: _number(summary['salary_payable']),
       creditHireValueTotal: _number(summary['credit_hire_value_total']),
+      creditHirePaidTotal: _number(summary['credit_hire_paid_total']),
+      creditHirePendingTotal: _number(summary['credit_hire_pending_total']),
       payrollStatus: json['payroll_status'] as String?,
     );
   }

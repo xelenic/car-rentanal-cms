@@ -8,6 +8,8 @@ double _number(dynamic value) {
 
 int _int(dynamic value) => value is num ? value.toInt() : int.tryParse('$value') ?? 0;
 
+double? _nullableNumber(dynamic value) => value == null ? null : _number(value);
+
 /// How many hires a vehicle has under each tab — mirrors the "counts" block
 /// of Api\Admin\VehicleResource.
 class HireCounts {
@@ -63,6 +65,8 @@ class VehicleStats {
     this.monthHireFullValueTotal = 0,
     this.monthCommissionTotal = 0,
     this.creditHireValueTotal = 0,
+    this.creditHirePaidTotal,
+    this.creditHirePendingTotal,
     this.counts = const HireCounts(),
   });
 
@@ -77,6 +81,14 @@ class VehicleStats {
   /// Full value of this vehicle's hires paid on credit — cash still owed to
   /// the company, not yet collected.
   final double creditHireValueTotal;
+
+  /// That same credit-hire value split by whether it's since been settled
+  /// via a HirePayment — paid + pending always sums back to
+  /// [creditHireValueTotal]. Null when the API didn't compute it (currently
+  /// only the single-vehicle detail endpoint does).
+  final double? creditHirePaidTotal;
+  final double? creditHirePendingTotal;
+
   final HireCounts counts;
 
   factory VehicleStats.fromJson(Map<String, dynamic>? json) {
@@ -91,6 +103,8 @@ class VehicleStats {
       monthHireFullValueTotal: _number(month['hire_full_value_total']),
       monthCommissionTotal: _number(month['commission_total']),
       creditHireValueTotal: _number(json['credit_hire_value_total']),
+      creditHirePaidTotal: _nullableNumber(json['credit_hire_paid_total']),
+      creditHirePendingTotal: _nullableNumber(json['credit_hire_pending_total']),
       counts: HireCounts.fromJson(json['counts'] as Map<String, dynamic>?),
     );
   }

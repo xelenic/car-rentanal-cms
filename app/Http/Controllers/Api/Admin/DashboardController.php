@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Hire;
 use App\Models\Vehicle;
 use App\Services\DriverSalaryCalculator;
 use App\Services\ProfitCalculator;
@@ -37,6 +38,8 @@ class DashboardController extends Controller
             'salary_total' => $current['salary_total'],
             'profit_total' => $current['profit_total'],
             'credit_hire_value_total' => $current['credit_hire_value_total'],
+            'credit_hire_paid_total' => $current['credit_hire_paid_total'],
+            'credit_hire_pending_total' => $current['credit_hire_pending_total'],
         ];
 
         $deltas = [
@@ -73,6 +76,7 @@ class DashboardController extends Controller
             $data = DriverSalaryCalculator::calculateForVehicle($vehicle, $year, $month);
             $leasingInstallmentTotal = ProfitCalculator::leasingInstallmentTotalForVehicle($vehicle, $year, $month);
             $repairCostTotal = ProfitCalculator::repairCostTotalForVehicle($vehicle, $year, $month);
+            $creditHireBreakdown = Hire::creditBreakdownFor($year, $month, vehicleId: $vehicle->id);
 
             return [
                 'id' => $vehicle->id,
@@ -87,6 +91,8 @@ class DashboardController extends Controller
                 'maintenance_cost_total' => $repairCostTotal,
                 'profit_total' => ProfitCalculator::profitFrom($data, $leasingInstallmentTotal, $repairCostTotal),
                 'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
+                'credit_hire_paid_total' => $creditHireBreakdown['paid'],
+                'credit_hire_pending_total' => $creditHireBreakdown['pending'],
             ];
         })->values()->all();
     }
@@ -98,6 +104,7 @@ class DashboardController extends Controller
         $month = (int) $date->format('n');
 
         $data = DriverSalaryCalculator::calculateForAllDrivers($year, $month);
+        $creditHireBreakdown = Hire::creditBreakdownFor($year, $month);
 
         return [
             'our_hire_value_total' => $data['our_hire_value_total'],
@@ -111,6 +118,8 @@ class DashboardController extends Controller
                 ProfitCalculator::repairCostTotalFor($year, $month),
             ),
             'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
+            'credit_hire_paid_total' => $creditHireBreakdown['paid'],
+            'credit_hire_pending_total' => $creditHireBreakdown['pending'],
         ];
     }
 

@@ -224,6 +224,21 @@ void main() {
       expect(find.text('Expenses'), findsOneWidget);
     });
 
+    testWidgets('splits the Credit Hires tile into paid vs. pending', (tester) async {
+      final server = _roster()
+        ..driverSummary = defaultDriverSummaryJson(
+          year: _now.year,
+          month: _now.month,
+          creditHireValueTotal: 4000,
+          creditHirePaidTotal: 2500,
+          creditHirePendingTotal: 1500,
+        );
+      await openOverview(tester, server);
+
+      expect(find.text('Paid Rs. 2,500'), findsOneWidget);
+      expect(find.text('Pending Rs. 1,500'), findsOneWidget);
+    });
+
     testWidgets('shows a payroll status pill once it is finalized or paid', (tester) async {
       final server = _roster()
         ..driverSummary = defaultDriverSummaryJson(year: _now.year, month: _now.month, payrollStatus: 'paid');

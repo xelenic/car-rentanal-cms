@@ -120,6 +120,18 @@ void main() {
     expect(find.text('ZZZ Test Van'), findsOneWidget); // title
   });
 
+  testWidgets('splits Credit hires into paid vs. pending', (tester) async {
+    final stats = vehicleStatsJson(credit: 150000, creditPaid: 100000, creditPending: 50000);
+    await _show(
+      tester,
+      FakeServer(vehicles: [vehicleJson(id: 1, model: 'ZZZ Test Van', stats: stats)]),
+    );
+
+    final header = find.byKey(const Key('vehicle-header'));
+    expect(find.descendant(of: header, matching: find.text('Paid Rs. 100,000')), findsOneWidget);
+    expect(find.descendant(of: header, matching: find.text('Pending Rs. 50,000')), findsOneWidget);
+  });
+
   testWidgets('has the five tabs, each with its count', (tester) async {
     await _show(tester, _vanWithHires());
 

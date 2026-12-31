@@ -84,9 +84,36 @@ class VehicleController extends Controller
 
         $period = $this->period($request);
 
-        return new VehicleResource(
-            Vehicle::query()->withHireStats($period['year'], $period['month'])->findOrFail($vehicle->id)
-        );
+        $vehicleWithStats = Vehicle::query()->withHireStats($period['year'], $period['month'])->findOrFail($vehicle->id);
+        $creditHireBreakdown = $this->creditHireBreakdownFor($vehicle, $period['year'], $period['month']);
+        $vehicleWithStats->credit_paid_total = $creditHireBreakdown['paid'];
+        $vehicleWithStats->credit_pending_total = $creditHireBreakdown['pending'];
+
+        return new VehicleResource($vehicleWithStats);
+    }
+
+    /**
+     * This vehicle's credit hires (payment_type "credit"), split into how
+     * much has actually been settled via a HirePayment vs. how much is
+     * still outstanding — see Hire::creditBreakdownFor(). A null $year means
+     * all-time, matching Vehicle::scopeWithHireStats()'s own convention.
+     *
+     * @return array{paid: float, pending: float}
+     */
+    private function creditHireBreakdownFor(Vehicle $vehicle, ?int $year, ?int $month): array
+    {
+        $creditHires = Hire::query()
+            ->where('vehicle_id', $vehicle->id)
+            ->counted()
+            ->where('payment_type', 'credit')
+            ->when($year, fn ($query, $year) => $query->inMonth($year, $month))
+            ->with('payments')
+            ->get(['id', 'hire_full_value']);
+
+        return [
+            'paid' => round((float) $creditHires->sum('paid_amount'), 2),
+            'pending' => round((float) $creditHires->sum('balance_remaining'), 2),
+        ];
     }
 
     /**

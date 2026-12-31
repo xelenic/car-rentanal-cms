@@ -719,6 +719,8 @@ class _HiresSummaryCard extends StatelessWidget {
                 value: formatRsShort(summary.creditHireValueTotal),
                 icon: Icons.credit_card_outlined,
                 color: const Color(0xFF6E5ADB),
+                paid: summary.creditHirePaidTotal,
+                pending: summary.creditHirePendingTotal,
               ),
             ),
             const SizedBox(width: 6),
@@ -731,12 +733,24 @@ class _HiresSummaryCard extends StatelessWidget {
 }
 
 class _HiresStatTile extends StatelessWidget {
-  const _HiresStatTile({required this.label, required this.value, required this.icon, required this.color});
+  const _HiresStatTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    this.paid,
+    this.pending,
+  });
 
   final String label;
   final String value;
   final IconData icon;
   final Color color;
+
+  /// That same value split by whether it's since been settled via a
+  /// HirePayment — only set for the Credit Hires tile.
+  final double? paid;
+  final double? pending;
 
   @override
   Widget build(BuildContext context) {
@@ -763,6 +777,21 @@ class _HiresStatTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (paid != null && pending != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Paid ${formatRsShort(paid!)}',
+                      style: TextStyle(fontSize: 9, color: AppColors.success, fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      'Pending ${formatRsShort(pending!)}',
+                      style: TextStyle(fontSize: 9, color: AppColors.danger, fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
               ),
             ),
