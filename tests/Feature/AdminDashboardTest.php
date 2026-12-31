@@ -4,8 +4,10 @@ use App\Models\Driver;
 use App\Models\DriverDepositTransfer;
 use App\Models\Hire;
 use App\Models\HireExpense;
+use App\Models\HirePayment;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleLeasing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Permission;
@@ -99,6 +101,22 @@ describe('the seven summary cards', function () {
         $response->assertSee('Total Credit Hires');
         $response->assertSee('Rs. 5,000.00');
     });
+
+    it('splits the Total Credit Hires card into how much has been paid vs. is still pending', function () {
+        dashboardAdmin();
+        $settled = dashboardHire(['payment_type' => 'credit', 'hire_full_value' => 4000, 'our_hire_value' => 3000]);
+        HirePayment::create(['hire_id' => $settled->id, 'amount' => 4000, 'paid_at' => '2026-09-20']);
+        $partial = dashboardHire(['payment_type' => 'credit', 'hire_full_value' => 3000, 'our_hire_value' => 2000]);
+        HirePayment::create(['hire_id' => $partial->id, 'amount' => 1000, 'paid_at' => '2026-09-21']);
+        dashboardHire(['payment_type' => 'credit', 'hire_full_value' => 1000, 'our_hire_value' => 800]);
+
+        $response = $this->get('/admin');
+
+        // Credit total 8,000; paid 4,000 + 1,000 = 5,000; pending 2,000 + 1,000 = 3,000.
+        $response->assertSee('Rs. 8,000.00');
+        $response->assertSee('Paid: Rs. 5,000.00');
+        $response->assertSee('Pending: Rs. 3,000.00');
+    });
 });
 
 describe('Vehicle Cards', function () {
@@ -177,7 +195,7 @@ describe('Vehicle Cards', function () {
     it('shows each vehicle\'s own leasing installment and maintenance cost totals', function () {
         dashboardAdmin();
         $prius = dashboardVehicle(['model' => 'ZZZ Prius']);
-        $leasing = \App\Models\VehicleLeasing::create([
+        $leasing = VehicleLeasing::create([
             'vehicle_id' => $prius->id, 'type' => 'leasing', 'company' => 'ZZZ Finance',
             'loan_amount' => 1000000, 'monthly_installment' => 15000, 'balance_remaining' => 1000000,
             'start_date' => '2026-01-01', 'status' => 'active',

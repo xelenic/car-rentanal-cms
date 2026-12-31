@@ -70,6 +70,10 @@
                     'icon' => 'credit-card',
                     'bg' => '#eef2ff',
                     'fg' => '#4f46e5',
+                    'breakdown' => [
+                        ['label' => 'Paid', 'value' => $summary['credit_hire_paid_total'], 'class' => 'text-success'],
+                        ['label' => 'Pending', 'value' => $summary['credit_hire_pending_total'], 'class' => 'text-danger'],
+                    ],
                 ],
             ];
         @endphp
@@ -103,6 +107,13 @@
                                 </span>
                                 <span class="text-muted dashboard-stat-caption">vs last month</span>
                             </div>
+                            @isset($card['breakdown'])
+                                <div class="d-flex align-items-center gap-2 dashboard-stat-breakdown mt-1">
+                                    @foreach ($card['breakdown'] as $item)
+                                        <span class="{{ $item['class'] }}">{{ $item['label'] }}: Rs. {{ number_format($item['value'], 2) }}</span>
+                                    @endforeach
+                                </div>
+                            @endisset
                         </div>
                     </div>
                 </div>
@@ -765,6 +776,7 @@
                 .dashboard-stat-delta-badge.text-secondary,
                 .dashboard-stat-delta-badge.text-muted { background: #f1f1ee; color: #6b6a66 !important; }
                 .dashboard-stat-caption { font-size: .62rem; }
+                .dashboard-stat-breakdown { font-size: .62rem; font-weight: 600; flex-wrap: wrap; }
 
                 @media (max-width: 767.98px) {
                     .dashboard-stat-card-body { padding: .6rem .7rem; }

@@ -40,6 +40,8 @@ class DashboardController extends Controller
             'expenses_total' => $current['expenses_total'],
             'profit_total' => $current['profit_total'],
             'credit_hire_value_total' => $current['credit_hire_value_total'],
+            'credit_hire_paid_total' => $current['credit_hire_paid_total'],
+            'credit_hire_pending_total' => $current['credit_hire_pending_total'],
         ];
 
         $deltas = [
@@ -228,6 +230,10 @@ class DashboardController extends Controller
      *   fleet-financing costs it doesn't need to know about).
      * - credit_hire_value_total: full value of hires paid on credit (payment_type
      *   "credit") this month — cash still owed to the company, not yet collected.
+     * - credit_hire_paid_total / credit_hire_pending_total: that same credit-hire
+     *   value split by whether it's since been settled via a HirePayment (see
+     *   Hire::paid_amount/balance_remaining) — paid + pending always sums back
+     *   to credit_hire_value_total.
      */
     private function metricsFor(Carbon $date): array
     {
@@ -235,6 +241,7 @@ class DashboardController extends Controller
         $month = (int) $date->format('n');
 
         $data = DriverSalaryCalculator::calculateForAllDrivers($year, $month);
+        $creditHireBreakdown = $this->creditHireBreakdownFor($year, $month);
 
         return [
             'our_hire_value_total' => $data['our_hire_value_total'],
@@ -248,6 +255,31 @@ class DashboardController extends Controller
                 ProfitCalculator::repairCostTotalFor($year, $month),
             ),
             'credit_hire_value_total' => $data['hire_full_value_by_payment_type']['credit'] ?? 0.0,
+            'credit_hire_paid_total' => $creditHireBreakdown['paid'],
+            'credit_hire_pending_total' => $creditHireBreakdown['pending'],
+        ];
+    }
+
+    /**
+     * This month's credit hires (payment_type "credit"), split into how much
+     * has actually been settled via a HirePayment vs. how much is still
+     * outstanding — see Hire::paid_amount/balance_remaining, the same figures
+     * behind the Hires page's "Claim Payment" vs. "Fully Paid" badge.
+     *
+     * @return array{paid: float, pending: float}
+     */
+    private function creditHireBreakdownFor(int $year, int $month): array
+    {
+        $creditHires = Hire::query()
+            ->counted()
+            ->inMonth($year, $month)
+            ->where('payment_type', 'credit')
+            ->with('payments')
+            ->get(['id', 'hire_full_value']);
+
+        return [
+            'paid' => round((float) $creditHires->sum('paid_amount'), 2),
+            'pending' => round((float) $creditHires->sum('balance_remaining'), 2),
         ];
     }
 
